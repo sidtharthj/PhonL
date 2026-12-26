@@ -86,7 +86,7 @@ jobs:
           tap 'YouTube account'; sleep 2; see account
           tap 'Sign in to YouTube'; sleep 25; see page
           # Backspace with nothing to delete, then after three letters. Then back, which asks first.
-          tap 'Email or phone'; sleep 3; key 67 29 30 31 67; sleep 2; see typed
+          tap 'android.widget.EditText'; sleep 3; key 67 29 30 31 67; sleep 2; see typed
           grep -q '="ab"' typed.txt || { echo 'typed: ab is not there'; exit 1; }
           for i in 1 2 3; do key 4; see asked; grep -q 'once more' asked.txt && break; done
           sleep 6; adb shell 'input keyevent 4; input keyevent 4'; sleep 2; see left
