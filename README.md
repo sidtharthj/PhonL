@@ -54,8 +54,8 @@ close the app and go on tomorrow.
 ## The same on every device
 
 Sign in with Google once on your computer and once on your phone, and both have the same mixtapes, likes and settings from
-then on. Add a song on one while the other is offline: both changes count. It all stays in your own Google account, in a
-folder that belongs to PhonL alone.
+then on. Add a song on one while the other is offline: both changes count. It all stays in your own Google Drive, in a
+folder called PhonL. The app can see nothing else there.
 
 *The sync needs a build with its owner's own keys, which are free: see [Keys](docs/KEYS.md).*
 

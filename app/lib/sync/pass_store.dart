@@ -1,4 +1,4 @@
-/// Keeps the sign-in for the sync on this device. All it opens is the app's own folder at Google.
+/// Keeps the sign-in for the sync on this device. All it opens is what the app has put in the user's Drive.
 library;
 
 import 'dart:convert';

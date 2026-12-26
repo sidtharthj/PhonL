@@ -91,12 +91,12 @@ class _SyncScreenState extends State<SyncScreen> {
   Future<void> _delete() async {
     if (!await _sure(
         'Delete it?',
-        'This removes PhonL\'s copy from your Google account and stops here. Nothing is lost on your devices. Stop on the '
+        'This removes PhonL\'s files from your Google Drive and stops here. Nothing is lost on your devices. Stop on the '
             'others first, or they put it back.',
         'Delete it at Google')) {
       return;
     }
-    await _app.attempt(_sync.deleteCopies, done: 'Your Google account holds nothing of PhonL any more.');
+    await _app.attempt(_sync.deleteCopies, done: 'PhonL\'s files are gone. Its empty folder in your Drive is yours to delete.');
   }
 
   @override
@@ -129,7 +129,7 @@ class _SyncScreenState extends State<SyncScreen> {
               header: const MessagePanel(
                 title: 'The same everywhere',
                 text: 'Your mixtapes, likes, recent songs, searches and settings, on every device where you sign in. They are kept in a '
-                    'folder of PhonL\'s own in your Google account, and PhonL can see nothing else there.',
+                    'PhonL folder in your Google Drive, and PhonL can see nothing else there.',
               ),
               rows: [
                 WheelRow('Sign in with Google', chevron: true, onSelect: _signIn),
@@ -182,6 +182,7 @@ class _About extends StatelessWidget {
   Widget build(BuildContext context) => const PlainPage([
         ('When', 'A few seconds after you change something, when PhonL opens, and every five minutes while it is open.'),
         ('At the same time', 'If you change a mixtape on two devices, both changes count. The first time, nothing is removed anywhere.'),
+        ('The folder', 'Leave the files in it as they are. If you delete them, your devices put them back.'),
         ('Your own files', 'Music files are not sent. A song of yours on a mixtape plays on another device once you add the same song there '
             'under My files.'),
         ('Stays here', 'The volume, the queue and your YouTube sign-in. Phones and computers each have their own sound levels.'),

@@ -1,4 +1,4 @@
-/// Google's sign-in and the app's folder in Drive, as far as the sync uses them. Strict about how it is asked.
+/// Google's sign-in and the app's files in Drive, as far as the sync uses them. Strict about how it is asked.
 library;
 
 import 'dart:async';
@@ -13,6 +13,10 @@ class StoredFile {
   final String id, name;
   List<int> bytes;
   DateTime changed;
+
+  /// The id of the folder it was put in.
+  String? parent;
+  bool trashed = false;
   Map<String, Object?> get about =>
       {'id': id, 'name': name, 'md5Checksum': '${md5.convert(bytes)}', 'modifiedTime': changed.toUtc().toIso8601String()};
 }
@@ -26,6 +30,17 @@ class FakeGoogle {
   /// Files by account.
   final Map<String, List<StoredFile>> drives = {};
   List<StoredFile> get files => drives[account] ?? [];
+
+  /// The folders the app has made, by account.
+  final Map<String, List<StoredFile>> folders = {};
+
+  /// The user puts a folder in the bin, with what is in it.
+  void binFolder() {
+    for (final d in folders[account]!) {
+      d.trashed = true;
+      files.where((f) => f.parent == d.id).forEach((f) => f.trashed = true);
+    }
+  }
 
   /// Who is sitting at the browser.
   String account = 'mina';
@@ -88,7 +103,8 @@ class FakeGoogle {
     if (f['client_id'] != 'id') return _json({'error': 'invalid_client'}, 401);
     switch (r.url.path) {
       case '/device/code':
-        if (f['scope'] != 'https://www.googleapis.com/auth/drive.appdata') return _json({'error': 'invalid_scope'}, 400);
+        // The real one refuses drive.appdata here, whatever its guide says.
+        if (f['scope'] != 'https://www.googleapis.com/auth/drive.file') return _json({'error': 'invalid_scope'}, 400);
         return _json({'device_code': 'device', 'user_code': 'ABCD-EFGH', 'verification_url': 'https://www.google.com/device', 'expires_in': 1800, 'interval': 5});
       case '/token' when f['client_secret'] == 'secret':
         if (f['grant_type'] == 'refresh_token') {
@@ -113,9 +129,23 @@ class FakeGoogle {
       return _json({'user': {'permissionId': 'number-of-$who', 'emailAddress': '$who@example.org'}});
     }
     if (path == '/drive/v3/files' && r.method == 'GET') {
-      if (q['spaces'] != 'appDataFolder') return failure(403, 'insufficientPermissions');
+      if (q['spaces'] != 'drive') return failure(403, 'insufficientPermissions');
+      const ours = "trashed = false and 'me' in owners and mimeType", folder = "'application/vnd.google-apps.folder'";
+      final of = switch (q['q']) {
+        '$ours = $folder' => folders[who] ?? const <StoredFile>[],
+        '$ours != $folder' => files,
+        _ => throw StateError('asked for ${q['q']}'),
+      };
+      final there = of.where((f) => !f.trashed).toList();
       final at = int.parse(q['pageToken'] ?? '0'), end = at + pageSize;
-      return _json({'files': [for (final f in files.skip(at).take(pageSize)) f.about], 'nextPageToken': ?(end < files.length ? '$end' : null)});
+      return _json({'files': [for (final f in there.skip(at).take(pageSize)) f.about], 'nextPageToken': ?(end < there.length ? '$end' : null)});
+    }
+    if (path == '/drive/v3/files' && r.method == 'POST') {
+      final about = jsonDecode(utf8.decode(r.bodyBytes)) as Map;
+      if (about['mimeType'] != 'application/vnd.google-apps.folder') return failure(400, 'badRequest');
+      final d = StoredFile('folder-${_count++}', about['name'] as String, const [], clock);
+      (folders[who] ??= []).add(d);
+      return _json({'id': d.id});
     }
     if (path == '/upload/drive/v3/files' && r.method == 'POST' && q['uploadType'] == 'multipart') {
       final type = r.headers['Content-Type']!, edge = '--${type.split('boundary=').last}';
@@ -123,8 +153,9 @@ class FakeGoogle {
       if (!type.startsWith('multipart/related') || parts.length != 4 || !parts.last.startsWith('--')) return failure(400, 'badRequest');
       String inner(String p) => p.substring(p.indexOf('\r\n\r\n') + 4, p.length - 2);
       final about = jsonDecode(utf8.decode(latin1.encode(inner(parts[1])))) as Map;
-      if ('${about['parents']}' != '[appDataFolder]') return failure(403, 'insufficientParentPermissions');
-      final f = StoredFile('file-${_count++}', about['name'] as String, latin1.encode(inner(parts[2])), clock);
+      final parent = (about['parents'] as List).single as String;
+      if (!(folders[who] ?? const []).any((d) => d.id == parent && !d.trashed)) return failure(404, 'notFound');
+      final f = StoredFile('file-${_count++}', about['name'] as String, latin1.encode(inner(parts[2])), clock)..parent = parent;
       files.add(f);
       return _json(f.about);
     }

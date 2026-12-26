@@ -1,5 +1,5 @@
-/// The place at Google where the devices leave their copies: a folder of the app's own in the user's Drive. It holds
-/// nothing else, no other app can look into it, and this one cannot see the rest of the Drive.
+/// The place at Google where the devices leave their copies: a folder in the user's Drive. The app can see only what it
+/// has put there itself. The user sees the folder too, and may move it, rename it or throw it away.
 library;
 
 import 'dart:convert';
@@ -58,9 +58,13 @@ class GoogleDrive implements CloudFolder {
         clientId: clientId, clientSecret: clientSecret, scope: _scope, client: _client, now: _now, wait: _wait);
   }
 
-  /// Only the app's own folder.
-  static const _scope = 'https://www.googleapis.com/auth/drive.appdata';
-  static const _space = 'appDataFolder';
+  /// Only files that the app has made. The hidden folder for apps (drive.appdata) would be the obvious place, and Google's
+  /// guide allows it for a sign-in with a code, but its server answers "Invalid device flow scope" (December 2026).
+  static const _scope = 'https://www.googleapis.com/auth/drive.file';
+  static const _folder = 'application/vnd.google-apps.folder';
+
+  /// Not what the user threw away, nor what somebody else shares with them.
+  static const _ours = "trashed = false and 'me' in owners and mimeType";
   static const maxFile = 20 * 1024 * 1024;
   static const _fields = 'id,name,md5Checksum,modifiedTime';
   static const _signInFirst = AppFailure(FailureKind.needsVerification, 'Sign in to Google first.');
@@ -120,13 +124,30 @@ class GoogleDrive implements CloudFolder {
     String? next;
     for (var page = 0; page < 10; page++) {
       final j = await _json('GET',
-          _api('files', {'spaces': _space, 'pageSize': '100', 'fields': 'nextPageToken,files($_fields)', 'pageToken': ?next}));
+          _api('files', {'q': "$_ours != '$_folder'", 'spaces': 'drive', 'pageSize': '100', 'fields': 'nextPageToken,files($_fields)', 'pageToken': ?next}));
       found.addAll(objectsIn(j['files']).map(_file).nonNulls);
       final more = j['nextPageToken'];
       if (more is! String || more.isEmpty || more == next) break;
       next = more;
     }
     return found;
+  }
+
+  /// Where new files go. Two devices that begin at the same moment may make two folders, which does no harm: files are
+  /// found wherever they are.
+  Future<String> _home() async {
+    final found = await _json('GET',
+        _api('files', {'q': "$_ours = '$_folder'", 'spaces': 'drive', 'orderBy': 'createdTime', 'pageSize': '1', 'fields': 'files(id)'}));
+    final j = objectsIn(found['files']).firstOrNull ??
+        await _json('POST', _api('files', {'fields': 'id'}),
+            type: 'application/json; charset=UTF-8',
+            body: utf8.encode(jsonEncode({
+              'name': 'PhonL',
+              'mimeType': _folder,
+              'description': 'PhonL keeps your mixtapes and likes the same on all your devices with these files.',
+            })));
+    final id = j['id'];
+    return id is String && id.isNotEmpty ? id : throw unreadable('Google Drive');
   }
 
   static CloudFile? _file(Map<String, Object?> j) {
@@ -156,7 +177,7 @@ class GoogleDrive implements CloudFolder {
           body: bytes, type: type);
     } else {
       const edge = 'phonl-edge-7d1f0c6b2a';
-      final about = jsonEncode({'name': name, 'parents': [_space]});
+      final about = jsonEncode({'name': name, 'parents': [await _home()]});
       j = await _json(
         'POST',
         _api('files', {'uploadType': 'multipart', 'fields': _fields}, upload: true),

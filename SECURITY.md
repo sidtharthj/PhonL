@@ -18,11 +18,11 @@ it downloaded, so copy `%LOCALAPPDATA%\SoundLounge\downloads` first if you want 
   read. You do that in your own browser. PhonL may only read them, keeps the sign-in in memory and never on disk, and
   forgets it when it closes or you sign out. Playlist files are read on the device and sent nowhere;
   to find a song, its title and artist are searched for on YouTube.
-- **Your sync.** Only in builds with those keys, and only once you sign in to it. Google then lets PhonL into a folder of its own in
-  your Drive, and into nothing else there. In it are your mixtapes, likes, recent songs, past searches and settings, not your music
+- **Your sync.** Only in builds with those keys, and only once you sign in to it. Google then lets PhonL see the files it has made itself in
+  your Drive, in a folder called PhonL, and nothing else there. In them are your mixtapes, likes, recent songs, past searches and settings, not your music
   files or where they are. The sign-in is kept on the device: on Windows locked to your Windows account, on Android and Mac in the
   app's own storage. PhonL's backup file and Android's backups leave it out, and so does the move to a new phone; Time Machine on a Mac does not. What comes back from the folder is checked like a
-  backup from a stranger. Google can read what is in the folder; it is not encrypted beyond what Google does.
+  backup from a stranger, as other apps that you let into your Drive can change it. Google can read what is in the folder; it is not encrypted beyond what Google does.
 - **Your files.** The app only reads the songs you add. Backups and mixtape codes do not contain where they are.
 - **What others send you.** Mixtape codes, backups and playlist files are checked for size and content. The app rebuilds the
   addresses in them from the video's id, so they cannot send you, or the app, anywhere else. A backup sets only looks,

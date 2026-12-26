@@ -26,7 +26,7 @@ Google's or Spotify's own page: once per device for the sync, and each time Phon
 6. Under **Clients**, press **Create client** and choose the type **TVs and Limited Input devices**.
 7. Copy the **Client ID** and the **Client secret**.
 
-The sync asks only for a folder of its own in your Drive, so Google signs you in without further ado. For the playlists Google may warn
+The sync asks only for the files it makes itself in your Drive, so Google signs you in without further ado. For the playlists Google may warn
 that it has not verified the app. It is your own app: press **Advanced**, then **Go to PhonL**. Google lets at most 100 people
 do that for one project.
 
@@ -34,6 +34,9 @@ The sync's sign-in stays until you end it. **Stop on this device** ends it on th
 PhonL at [myaccount.google.com/connections](https://myaccount.google.com/connections).
 
 Google allows 100 searches a day for the whole project. Reading playlists that are on YouTube already needs none of them.
+
+**Keep this project.** The sync's files belong to it, and a key from another project cannot see them. Google also deletes keys that
+nobody has used for about six months, after an e-mail.
 
 ## Spotify
 
@@ -45,6 +48,13 @@ Spotify gives keys to accounts with Premium, for up to five people.
    - `phonl://spotify-callback`
 3. Tick **Web API** and save.
 4. Copy the **Client ID**. The secret is not needed.
+
+## When something changes
+
+- The app's name, its page or the address of the privacy page: change it under **Branding**.
+- PhonL stores or sends something new, or asks Google for more: change [Privacy](PRIVACY.md) in the same version. Another kind of access also has to be
+  allowed for this type of client, which only a few are, and another Google service has to be enabled in the **Library**.
+- The secret got into the wrong hands: make a new one under **Clients**, build and release. Older copies stop syncing once the old one is deleted.
 
 ## Using them
 

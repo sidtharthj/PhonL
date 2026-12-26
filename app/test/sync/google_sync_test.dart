@@ -115,6 +115,39 @@ void main() {
     expect(phone.liked, [3]);
   });
 
+  test('all devices use one folder, and it is made again after the user threw it away', () async {
+    await pc.lib.toggleLike(yt(1));
+    await pc.signIn();
+    await phone.signIn();
+    await meet();
+    expect(google.folders['mina']!.map((d) => d.name), ['PhonL']);
+    expect(google.files.map((f) => f.parent).toSet(), {google.folders['mina']!.single.id});
+
+    google.binFolder();
+    await pc.lib.toggleLike(yt(2));
+    await meet();
+    await phone.sync.now();
+    expect(google.folders['mina'], hasLength(2));
+    expect(google.files.where((f) => !f.trashed).map((f) => f.parent).toSet(), {google.folders['mina']!.last.id});
+    expect(google.files.where((f) => !f.trashed), hasLength(2));
+    expect([pc.liked.toSet(), phone.liked.toSet()], [{1, 2}, {1, 2}], reason: 'nothing is lost on the devices');
+  });
+
+  test('one file thrown away at Google comes back', () async {
+    await pc.lib.toggleLike(yt(1));
+    await pc.signIn();
+    await phone.signIn();
+    await meet();
+    for (final f in google.files) {
+      f.trashed = true;
+      break;
+    }
+    await meet();
+    expect(google.files.where((f) => !f.trashed), hasLength(2));
+    expect(google.folders['mina'], hasLength(1), reason: 'the folder was still there');
+    expect([pc.liked, phone.liked], [[1], [1]]);
+  });
+
   test('a round without news writes and reads nothing', () async {
     await pc.lib.toggleLike(yt(1));
     await pc.signIn();

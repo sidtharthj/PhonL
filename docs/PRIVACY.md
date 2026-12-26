@@ -11,8 +11,8 @@ Your mixtapes, likes, recent songs, past searches, settings and the list of your
 
 Both are your choice, and the app works without them.
 
-- **Google sync** asks for `drive.appdata`. It lets PhonL into a folder of its own in your Google Drive, and into nothing else there.
-  PhonL keeps your mixtapes, likes, recent songs, past searches and settings in it, so that your devices have the same ones. Your music
+- **Google sync** asks for `drive.file`. With it PhonL can see only the files it has made itself in your Google Drive, and nothing else there.
+  They are in a folder called PhonL: your mixtapes, likes, recent songs, past searches and settings, so that your devices have the same ones. Your music
   files are not sent. PhonL also sees your account's e-mail address, to show which account is in use. The sign-in is kept on your
   device until you stop the sync there.
 - **YouTube playlists** ask for `youtube.readonly`. PhonL reads the names and songs of your playlists, only to make mixtapes of the ones

@@ -1,16 +1,21 @@
 # PhonL: summary
-Last updated: 26 Dec 2026. Version 2.7.0.
+Last updated: 26 Dec 2026. Version 2.7.1.
 
 ## Where things are
 - The app is in `app/`. The app was called SoundLounge up to version 2.4. Version 1.x was another program, which stays in the git history up to `3ab709c`.
 - Installers land in `packaging/out/` (not in git). The Mac app is built by GitHub: `.github/workflows/mac.yml`.
 - Product idea and rules: `docs/PRODUCT.md`. Design: `docs/DESIGN.md`.
 
+## New in 2.7.1
+- The sync keeps its files in a visible folder, PhonL, with the permission `drive.file`. Google's guide allows the hidden folder for apps
+  (`drive.appdata`) for a sign-in with a code, but its server refuses it: found with the first real key. The pretend Google in the tests
+  refuses it now as well. Files are found wherever they are in the Drive, and are made again when somebody deletes them.
+
 ## New in 2.7
 - **Google sync** (`lib/sync/`, page in `lib/screens/sync.dart`), in builds with keys: mixtapes, likes, recent songs, past searches and
   settings are the same on every device that is signed in. Volume, queue, window and the YouTube sign-in stay on each device;
   sound levels are shared among phones and among computers.
-- Each device writes one file of its own into the app's hidden folder in the user's Drive and reads those of the others, because Drive
+- Each device writes one file of its own into the user's Drive and reads those of the others, because Drive
   cannot refuse a write that would overwrite somebody else's. `shared_state.dart` merges them: every like, song and mixtape carries the
   time it was last added or taken away, and the later one counts. Whatever order the files are read in, all devices end up the same.
 - A device that joins, or whose library was damaged, only adds: what is missing there was never deleted by anybody.
@@ -121,6 +126,7 @@ Last updated: 26 Dec 2026. Version 2.7.0.
 - The web version waits, as decided in December 2026.
 
 ## Checked
+- 2.7.1: 779 automated tests pass, analyzer clean. The real Google knows the key and gives out codes for the sync and for YouTube playlists.
 - 2.7.0: 777 automated tests pass, analyzer clean. An independent review of the sync found ten faults, three of which could have lost
   songs: closing during a round, a failed save, and dropping a song that was picked up. All are fixed, each of the three with a test.
 - 2.7.0 on Windows, the real app: MP3, AAC, ALAC, FLAC, OGG, Opus and WAV play, know their length, seek and end; an odd file name; a damaged
@@ -177,7 +183,7 @@ Last updated: 26 Dec 2026. Version 2.7.0.
 
 ## Not checked
 - 2.7.0: running the Windows setup over an older version, and whether a library is kept through Android's update; neither has changed.
-- 2.7.0: the sync with the real Google. It needs the owner's key.
+- 2.7.1: a whole sign-in and sync with the real Google. Only the owner can sign in.
 - 2.6.0: signing in to Google or Spotify for playlists, and the way back into the Android app from Spotify's page.
 - 2.5.1 on Android: only its signature, version and contents were looked at.
 - 2.3 on the Mac: the full screen's animation, switching during a song, and typing after coming back.

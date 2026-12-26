@@ -15,7 +15,7 @@ import 'app.dart';
 import 'sync.dart';
 import 'update.dart';
 
-const appVersion = '2.7.0';
+const appVersion = '2.7.1';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});

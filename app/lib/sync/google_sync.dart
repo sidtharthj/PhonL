@@ -392,7 +392,7 @@ class GoogleSync implements Sync {
     String mine() => '$_name${_notes.device}$_ending';
     var own = all.where((f) => f.name == mine()).firstOrNull;
     if (own != null && !_notes.wrote.contains(own.md5)) {
-      // Somebody else goes by this name: the app's folder was copied to another computer. From here on they are two.
+      // Somebody else goes by this name: the app's data was copied to another computer. From here on they are two.
       _notes.device = _Notes.newDevice();
       _notes.wrote = const [];
       own = null;
