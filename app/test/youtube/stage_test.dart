@@ -224,6 +224,7 @@ void main() {
     expect((stage.seen, find.text('Google').evaluate().length), (false, 1));
     r.player.put(status: PlayerStatus.paused);
     r.app.input.menu();
+    r.app.input.menu();
     await settle(t);
     expect((stage.seen, r.player.state.value.status), (true, PlayerStatus.playing));
   });

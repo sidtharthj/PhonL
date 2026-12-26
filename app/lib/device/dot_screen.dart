@@ -49,7 +49,7 @@ class DotScreen extends StatelessWidget {
           final dpr = MediaQuery.devicePixelRatioOf(context);
           final text = MediaQuery.textScalerOf(context);
           // Google's page needs all the room there is.
-          final spot = wanted && nav.top.name != 'signin'
+          final spot = wanted && !nav.top.isWebPage
               ? stageSpot(
                   box.biggest,
                   scale: s,

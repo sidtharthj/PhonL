@@ -1,10 +1,17 @@
 # PhonL: summary
-Last updated: 26 Dec 2026. Version 2.7.1.
+Last updated: 27 Dec 2026. Version 2.7.2.
 
 ## Where things are
 - The app is in `app/`. The app was called SoundLounge up to version 2.4. Version 1.x was another program, which stays in the git history up to `3ab709c`.
 - Installers land in `packaging/out/` (not in git). The Mac app is built by GitHub: `.github/workflows/mac.yml`.
 - Product idea and rules: `docs/PRODUCT.md`. Design: `docs/DESIGN.md`.
+
+## New in 2.7.2
+- **Typing on Google's page inside the app** (Android, YouTube sign-in): Android gives the app each key before the page, so Backspace went back
+  and ended the sign-in, and Space played. While that page is open, all keys but Escape are now the page's (`DevicePage.isWebPage`).
+- Going back during any sign-in asks once more first (`LeaveGuard`).
+- Google sync is the first row of the settings, with Sync now under it once signed in, and is also on the YouTube account page.
+- 2.7.1 was never released; its change is part of this version.
 
 ## New in 2.7.1
 - The sync keeps its files in a visible folder, PhonL, with the permission `drive.file`. Google's guide allows the hidden folder for apps
@@ -126,6 +133,7 @@ Last updated: 26 Dec 2026. Version 2.7.1.
 - The web version waits, as decided in December 2026.
 
 ## Checked
+- 2.7.2: 781 automated tests pass, analyzer clean.
 - 2.7.1: 779 automated tests pass, analyzer clean. The real Google knows the key and gives out codes for the sync and for YouTube playlists.
 - 2.7.0: 777 automated tests pass, analyzer clean. An independent review of the sync found ten faults, three of which could have lost
   songs: closing during a round, a failed save, and dropping a song that was picked up. All are fixed, each of the three with a test.

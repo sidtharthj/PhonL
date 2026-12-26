@@ -58,6 +58,23 @@ jobs:
           adb logcat -d > log.txt
           if grep -q '^CHECK FAILED' music.txt; then exit 1; fi
           grep -q '^CHECK done' music.txt
+      - name: Type on Google's page
+        run: |
+          # Nobody signs in here. The keys only have to be there for the sync to show up.
+          (cd app && flutter build apk --release --split-per-abi --target-platform android-x64 --dart-define=GOOGLE_CLIENT_ID=none --dart-define=GOOGLE_CLIENT_SECRET=none)
+          adb uninstall "$APP"
+          adb install app/build/app/outputs/flutter-apk/app-x86_64-release.apk
+          key() { for k in "$@"; do adb shell input keyevent "$k"; sleep 1; done; }
+          see() { adb exec-out screencap -p > "$1.png"; adb shell uiautomator dump /sdcard/ui.xml > /dev/null; adb exec-out cat /sdcard/ui.xml > "$1.txt"; }
+          adb shell monkey -p "$APP" -c android.intent.category.LAUNCHER 1 > /dev/null; sleep 20
+          key 20 20 66; sleep 2; see account
+          key 66; sleep 25; see page
+          # Letters, a space and backspace. Then back, which asks first.
+          key 29 62 67 67 67; sleep 2; see typed
+          key 4; see asked
+          sleep 6; key 4 4; sleep 2; see left
+          for f in page typed asked; do grep -q 'does not see your password' "$f.txt" || { echo "$f: the page is gone"; exit 1; }; done
+          if grep -q 'does not see your password' left.txt; then echo 'left: still there'; exit 1; fi
       - name: Update an older version
         if: inputs.from && inputs.to
         env:

@@ -22,6 +22,14 @@ String syncWord(SyncState s) => switch (s) {
       _ => 'On',
     };
 
+/// For the row that syncs at once.
+String syncWhen(SyncState s) => switch (s) {
+      SyncState(busy: true) => 'Syncing',
+      SyncState(trouble: final AppFailure _) => 'Not right now',
+      SyncState(:final last?) => _ago(last),
+      _ => '',
+    };
+
 String _ago(DateTime then) => switch (DateTime.now().difference(then)) {
       Duration(inMinutes: < 1) => 'just now',
       Duration(inMinutes: < 60 && final n) => '${count(n, 'minute')} ago',

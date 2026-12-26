@@ -127,7 +127,10 @@ void main() {
     for (final end in <Future<void> Function()>[
       () async => stage.done!(true),
       () async => stage.done!(false),
-      () => t.sendKeyEvent(LogicalKeyboardKey.escape),
+      () async {
+        await t.sendKeyEvent(LogicalKeyboardKey.escape);
+        await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      },
     ]) {
       housing.calls.clear();
       await t.tap(find.textContaining(RegExp('^Sign in (to YouTube|again)')));

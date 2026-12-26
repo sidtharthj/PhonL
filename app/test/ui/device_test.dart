@@ -8,10 +8,12 @@ import 'package:phonl/core/contracts.dart';
 import 'package:phonl/core/models.dart';
 import 'package:phonl/device/click_wheel.dart';
 import 'package:phonl/device/wheel_list.dart';
+import 'package:phonl/screens/account.dart';
 import 'package:phonl/screens/now_playing.dart';
 import 'package:phonl/screens/settings.dart';
 import 'package:phonl/screens/tracks.dart';
 
+import '../youtube/fake_stage.dart';
 import 'fakes.dart';
 import 'shots_test.dart' show screens;
 import 'support.dart';
@@ -99,6 +101,34 @@ void main() {
     expect(title(r), 'Search');
     expect(r.player.calls.length, 3);
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(t);
+    expect(title(r), 'Home');
+  });
+
+  testWidgets('keys belong to a page of Google while it is open, and going back asks once', (t) async {
+    final r = Rig()..fill();
+    r.player.put(queue: songs, index: 0, status: PlayerStatus.playing);
+    await show(t, r);
+    unawaited(r.app.nav.push<void>('Sign in to YouTube', (_) => SignInScreen(stage: FakeStage(), onDone: (_) {}), name: 'signin'));
+    await settle(t);
+    for (final k in [
+      LogicalKeyboardKey.backspace,
+      LogicalKeyboardKey.space,
+      LogicalKeyboardKey.minus,
+      LogicalKeyboardKey.slash,
+      LogicalKeyboardKey.home,
+      LogicalKeyboardKey.arrowLeft,
+      LogicalKeyboardKey.enter,
+    ]) {
+      expect(await t.sendKeyEvent(k), isFalse, reason: '${k.keyLabel} is for the page');
+    }
+    await settle(t);
+    expect(title(r), 'Sign in to YouTube');
+    expect(r.player.calls, isEmpty);
+    r.app.input.menu();
+    await settle(t);
+    expect(title(r), 'Sign in to YouTube');
+    r.app.input.menu();
     await settle(t);
     expect(title(r), 'Home');
   });

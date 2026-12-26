@@ -47,6 +47,8 @@ class DeviceKeys extends StatelessWidget {
       return KeyEventResult.handled;
     }
     if (keys.isControlPressed || keys.isAltPressed || keys.isMetaPressed) return KeyEventResult.ignored;
+    // Nothing here can tell that somebody is typing there, and Android asks the app about each key before the page.
+    if (input.nav.top.isWebPage && k != LogicalKeyboardKey.escape) return KeyEventResult.ignored;
     if (k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.arrowUp) {
       input.step(k == LogicalKeyboardKey.arrowDown ? 1 : -1, repeat ? 1.3 : 0);
       return KeyEventResult.handled;

@@ -343,11 +343,18 @@ class _AccountListsScreenState extends State<AccountListsScreen> {
 }
 
 /// What to do in the browser meanwhile.
-class SignInTaskView extends StatelessWidget {
+class SignInTaskView extends StatefulWidget {
   const SignInTaskView({super.key, required this.service, required this.task, required this.cancel});
   final String service;
   final SignInTask task;
   final VoidCallback cancel;
+  @override
+  State<SignInTaskView> createState() => _SignInTaskViewState();
+}
+
+class _SignInTaskViewState extends State<SignInTaskView> {
+  final _guard = LeaveGuard();
+  SignInTask get task => widget.task;
 
   Future<void> _browser(App app) async {
     if (task.code case final c?) await app.system.copy(c);
@@ -362,8 +369,9 @@ class SignInTaskView extends StatelessWidget {
     final page = '${task.page.host.replaceFirst('www.', '')}${task.page.path}';
     return WheelList(
       key: const ValueKey('task'),
+      onMenu: () => _guard.stays(app, 'stop the sign-in'),
       header: code == null
-          ? MessagePanel(busy: true, title: 'Go on in the browser', text: 'Sign in at $service there, then come back here.')
+          ? MessagePanel(busy: true, title: 'Go on in the browser', text: 'Sign in at ${widget.service} there, then come back here.')
           : Padding(
               padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -379,7 +387,7 @@ class SignInTaskView extends StatelessWidget {
             ),
       rows: [
         WheelRow(code == null ? 'Open the browser again' : 'Copy it and open the page', chevron: true, onSelect: () => _browser(app)),
-        WheelRow('Cancel', onSelect: cancel),
+        WheelRow('Cancel', onSelect: widget.cancel),
       ],
     );
   }

@@ -373,6 +373,9 @@ void main() {
     await choose(t, r, 'Sign in');
     r.app.input.menu();
     await settle(t);
+    expect(a.asked!.isCompleted, isFalse, reason: 'once may be a mistake');
+    r.app.input.menu();
+    await settle(t);
     expect(a.asked!.isCompleted, isTrue);
     await choose(t, r, 'Your Spotify playlists');
     a.failure = const AppFailure(FailureKind.rateLimited, 'Enough for today.');

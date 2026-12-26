@@ -28,6 +28,9 @@ class DevicePage {
   final WidgetBuilder builder;
   final String? name;
   final WheelPort port = WheelPort();
+
+  /// Google's own page, shown inside the app. It needs all the room, and the keys are for typing there.
+  bool get isWebPage => name == 'signin';
   final Key key = UniqueKey();
   final Completer<Object?> _done = Completer();
 }

@@ -1,5 +1,7 @@
 library;
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
@@ -15,7 +17,7 @@ import 'app.dart';
 import 'sync.dart';
 import 'update.dart';
 
-const appVersion = '2.7.1';
+const appVersion = '2.7.2';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -32,13 +34,15 @@ class SettingsScreen extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([lib, app.updates?.state, app.sync?.state]),
       builder: (_, _) => WheelList(rows: [
+        if (app.sync case final sync?)
+          WheelRow('Google sync',
+              detail: syncWord(sync.state.value), chevron: true, onSelect: () => open('Google sync', const SyncScreen())),
+        if (app.sync case final sync? when sync.state.value.on && !sync.state.value.mustSignIn)
+          WheelRow('Sync now', detail: syncWhen(sync.state.value), onSelect: () => unawaited(sync.now())),
         WheelRow('Color', detail: Skin.at(lib.setting('skin', 0)).name, chevron: true, onSelect: () => open('Color', const SkinScreen())),
         WheelRow('Sound volume', chevron: true, onSelect: () => open('Sound volume', const SoundScreen())),
         if (app.system.hasHaptics) toggle('Vibration', 'haptics', true),
         toggle('Pixel covers', 'pixelArt', true),
-        if (app.sync case final sync?)
-          WheelRow('Google sync',
-              detail: syncWord(sync.state.value), chevron: true, onSelect: () => open('Google sync', const SyncScreen())),
         if (app.updates case final updates?)
           WheelRow('Updates',
               detail: updates.state.value.next == null ? null : '${updates.state.value.next!.version} is out',

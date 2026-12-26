@@ -289,6 +289,20 @@ String size(List<Track> songs, {String none = 'Empty'}) {
 
 String count(int n, String one, [String? many]) => '$n ${n == 1 ? one : many ?? '${one}s'}';
 
+/// For a page where going back by mistake would undo a sign-in: only the second time in a row leaves it.
+class LeaveGuard {
+  DateTime? _asked;
+
+  /// Whether the page stays.
+  bool stays(App app, String what) {
+    final now = DateTime.now(), before = _asked;
+    if (before != null && now.difference(before) < const Duration(seconds: 4)) return false;
+    _asked = now;
+    app.nav.say('Go back once more to $what.');
+    return true;
+  }
+}
+
 /// Reads a small text file without letting a wrong choice fill the memory.
 Future<String> readSmallText(Stream<List<int>> bytes, {int max = 50 * 1024 * 1024}) async {
   final out = BytesBuilder(copy: false);

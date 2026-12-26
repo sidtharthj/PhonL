@@ -13,6 +13,7 @@ import '../device/wheel_list.dart';
 import '../youtube/web_view.dart' show SignInPlace;
 import '../youtube/youtube_stage.dart';
 import 'app.dart';
+import 'sync.dart';
 
 /// Kept per system and left out of backups, because the sign-in itself stays on this device.
 String get _key => 'account.${defaultTargetPlatform.name}';
@@ -52,7 +53,7 @@ class AccountScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppScope.of(context), stage = app.youtube;
     return ListenableBuilder(
-      listenable: app.library,
+      listenable: Listenable.merge([app.library, app.sync?.state]),
       builder: (_, _) {
         final on = signedIn(app);
         return WheelList(
@@ -69,6 +70,13 @@ class AccountScreen extends StatelessWidget {
                   sub: on ? 'If songs play as a guest' : null, chevron: true, onSelect: () => _signIn(app, stage)),
               if (on) WheelRow('Sign out', sub: 'Forgets your account on this device', onSelect: () => _signOut(app, stage)),
             ],
+            // Another sign-in, which is easily looked for here.
+            if (app.sync case final sync?)
+              WheelRow('Google sync',
+                  sub: 'Your library on all your devices',
+                  detail: syncWord(sync.state.value),
+                  chevron: true,
+                  onSelect: () => app.nav.push<void>('Google sync', (_) => const SyncScreen())),
           ],
         );
       },
@@ -150,6 +158,7 @@ class SignInScreen extends StatefulWidget {
 
 class _SignInScreenState extends State<SignInScreen> {
   late final _page = widget.stage.signInPage(onDone: widget.onDone);
+  final _guard = LeaveGuard();
   String _host = 'accounts.google.com';
 
   // Not while the screen is being built: moving the window lays everything out again.
@@ -174,7 +183,8 @@ class _SignInScreenState extends State<SignInScreen> {
     void help([Object? _]) => app.nav.say('Use the page itself here. ${onStereo ? 'Back' : 'MENU'} goes back.');
     PageScope.of(context).page.port
       ..onTurn = help
-      ..onSelect = help;
+      ..onSelect = help
+      ..onMenu = () => _guard.stays(app, 'leave this page');
   }
 
   @override
