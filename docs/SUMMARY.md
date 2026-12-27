@@ -141,6 +141,7 @@ Last updated: 27 Dec 2026. Version 2.7.2.
 ## Checked
 - After 2.7.2: 789 automated tests pass. From a pretend Spotify to a mixtape with a song found on YouTube: the real app on Windows, on a Mac and on
   an Android emulator at GitHub, there with the way back from the browser through the system.
+- 2.7.2: the owner's phone and PC are in sync over the real Google (27 December).
 - 2.7.2: 781 automated tests pass, analyzer clean. Windows, the real app: all kinds of files, a mixtape, sync over a pretend Google, a YouTube song.
   Mac at GitHub: the same, but YouTube's song stays on loading there. Android emulator at GitHub: the same with a YouTube song in all four runs, and
   on Google's real sign-in page letters can be typed and deleted, and going back asks first. Nobody signed in there.
@@ -201,7 +202,6 @@ Last updated: 27 Dec 2026. Version 2.7.2.
 
 ## Not checked
 - 2.7.0: running the Windows setup over an older version, and whether a library is kept through Android's update; neither has changed.
-- 2.7.2: a whole sync between two devices with the real Google. Only the owner can sign in.
 - Spotify: the real one. How it answers accounts it does not let in is not in its guide, so those messages are a guess.
 - Why YouTube's song once stayed on loading, and once stopped to load after 3 seconds, on GitHub's Android emulator on 27 December. It played in the runs before.
 - 2.6.0: signing in to Google or Spotify for playlists, and the way back into the Android app from Spotify's page.
