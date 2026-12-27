@@ -159,6 +159,9 @@ Last updated: 27 Dec 2026. Version 2.7.4.
 ## Checked
 - 2.7.4: 812 automated tests pass, some with what YouTube really answered. Ten songs looked for on the real YouTube (`tool/match_check.dart`):
   all ten are the original, five of them by their number; one was rightly left to be checked, as the list named the band differently.
+  Twelve uploads by labels, half of them Japanese, all play in the real app on Windows (`tool/youtube_check.dart`, mode `labels`). On GitHub's
+  computers YouTube refuses one of them (150) or does not start at all, as it did before with other songs. The import from a pretend Spotify picks the
+  right recording on Windows, on a Mac and on an Android emulator.
 - 2.7.3, uninstalling: Android's emulator, from Settings until the app is gone. Windows: the real uninstaller under another name, with the app still
   open, a file in use and started from its own folder. Mac at GitHub: the real app, several times in a row (`tool/uninstall_check.dart`).
 - 2.7.3: 798 automated tests pass. From a pretend Spotify to a mixtape with a song found on YouTube: the real app on Windows, on a Mac and on

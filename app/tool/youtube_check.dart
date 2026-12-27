@@ -1,6 +1,6 @@
 // Plays well-known songs in the real app, silently, to see what YouTube's own player allows:
 //   flutter build windows --debug -t tool/youtube_check.dart
-//   phonl.exe <empty folder> [seconds per song] [now|home|signin]
+//   phonl.exe <empty folder> [seconds per song] [now|home|signin|labels]
 // Uses a library of its own in that folder, never the user's. Writes log.txt there.
 import 'dart:async';
 import 'dart:io';
@@ -21,6 +21,13 @@ const hits = [
   'Eminem Lose Yourself', 'Kendrick Lamar HUMBLE', 'Coldplay Viva La Vida', 'Arctic Monkeys Do I Wanna Know',
   'Daft Punk Get Lucky', 'Beyonce Halo', 'BTS Dynamite', 'Arijit Singh Tum Hi Ho',
   'The Beatles Here Comes the Sun', 'Harry Styles As It Was',
+];
+
+/// Mode 'labels': uploads by labels, which an import from Spotify prefers. Their owners decide where they may play.
+const labels = [
+  '桜高軽音部 Don\'t say "lazy" topic', 'JPPC00901883', 'JPPC01001323', 'JPP302300157', 'JPES00801041', 'GBAYE9200070',
+  'GBCEL1300362', 'USUM71703861', 'The Weeknd Blinding Lights topic', 'Taylor Swift Anti-Hero topic',
+  'Arijit Singh Tum Hi Ho topic', 'LiSA 紅蓮華 topic', 'BTS Dynamite topic',
 ];
 
 class _Folders extends PathProviderPlatform {
@@ -68,10 +75,10 @@ Future<void> _run(App app, void Function(String) log, int each, String mode) asy
     return;
   }
   if (mode == 'now') app.openNowPlaying();
-  for (final q in hits) {
+  for (final q in mode == 'labels' ? labels : hits) {
     try {
       final found = await app.music.search(q);
-      final t = found.first;
+      final t = mode == 'labels' ? found.firstWhere((t) => t.credits != null) : found.first;
       final watch = Stopwatch()..start();
       Duration? first;
       app.play([t], 0);
