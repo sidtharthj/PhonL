@@ -1,16 +1,16 @@
 # PhonL: summary
-Last updated: 27 Dec 2026. Version 2.7.2.
+Last updated: 27 Dec 2026. Version 2.7.3.
 
 ## Where things are
 - The app is in `app/`. The app was called SoundLounge up to version 2.4. Version 1.x was another program, which stays in the git history up to `3ab709c`.
 - Installers land in `packaging/out/` (not in git). The Mac app is built by GitHub: `.github/workflows/mac.yml`.
 - Product idea and rules: `docs/PRODUCT.md`. Design: `docs/DESIGN.md`.
 
-## Since 2.7.2, not released
+## New in 2.7.3
+- Builds have a Spotify key, so the import of Spotify playlists is there for the first time: Mixtapes, Bring in a playlist.
 - **A Spotify of our own** (`app/test/bring/fake_spotify.dart`): a small web server as strict as Spotify's guide of December 2026. The tests and
   `player_check.dart` go the whole way against it, from the sign-in in the browser to the finished mixtape. It found two faults, both fixed:
   the app went on asking when its longer allowance was used up, and offered shared playlists that Spotify does not open for the user.
-  Builds have no Spotify key, so nobody sees this part yet. It comes with the next version.
 
 ## New in 2.7.2
 - **Typing on Google's page inside the app** (Android, YouTube sign-in): Android gives the app each key before the page, so Backspace went back
@@ -139,7 +139,7 @@ Last updated: 27 Dec 2026. Version 2.7.2.
 - The web version waits, as decided in December 2026.
 
 ## Checked
-- After 2.7.2: 789 automated tests pass. From a pretend Spotify to a mixtape with a song found on YouTube: the real app on Windows, on a Mac and on
+- 2.7.3: 789 automated tests pass. From a pretend Spotify to a mixtape with a song found on YouTube: the real app on Windows, on a Mac and on
   an Android emulator at GitHub, there with the way back from the browser through the system.
 - 2.7.2: the owner's phone and PC are in sync over the real Google (27 December).
 - 2.7.2: 781 automated tests pass, analyzer clean. Windows, the real app: all kinds of files, a mixtape, sync over a pretend Google, a YouTube song.
