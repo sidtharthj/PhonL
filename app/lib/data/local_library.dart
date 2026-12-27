@@ -234,16 +234,19 @@ class LocalLibrary extends ChangeNotifier implements Library {
 
   @override
   Future<Mixtape> createMixtape(
-      {required String title, int labelColor = 0, String note = '', List<Track> songs = const []}) async {
-    final (:a, :b) = Mixtape.halves(songs);
+      {required String title,
+      int labelColor = 0,
+      String note = '',
+      List<Track> sideA = const [],
+      List<Track> sideB = const []}) async {
     final tape = Mixtape(
       id: _newId(),
       createdAt: DateTime.now(),
       title: tapeTitle(title),
       labelColor: labelColor,
       note: note,
-      sideA: a,
-      sideB: b,
+      sideA: List.unmodifiable({...sideA}),
+      sideB: List.unmodifiable({...sideB}),
     );
     await saveMixtape(tape);
     return tape;

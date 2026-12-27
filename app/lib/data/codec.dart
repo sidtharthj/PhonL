@@ -21,6 +21,27 @@ bool isTrackId(String id) => _id.hasMatch(id);
 bool isYouTubeId(String id) => _youTubeId.hasMatch(id);
 
 String youTubePage(String id) => 'https://www.youtube.com/watch?v=$id';
+
+/// What the description of an upload by a label tells: 'Provided to YouTube by LABEL TITLE · NAME · NAME …'.
+/// Null for every other description. [channel] is whose upload it is, without ' - Topic'.
+LabelCredits? labelCredits(String description, String channel) {
+  if (!description.startsWith('Provided to YouTube by ')) return null;
+  final song = description.split('\u2117').first, at = song.indexOf(' \u00b7 ');
+  return (
+    names: at < 0 ? '' : cleanText(song.substring(at + 3).replaceAll(RegExp(r'\s+'), ' ')).trim(),
+    many: const {'release', 'various artists'}.contains(channel.toLowerCase()),
+  );
+}
+
+/// Who to show as the artist: the names the label gave when the channel belongs to no single artist.
+String labelArtist(String channel, LabelCredits? credits) {
+  if (credits == null || !credits.many) return channel;
+  // The last name runs into the album, or is cut off.
+  final names = credits.names.split(' \u00b7 ');
+  final whole = names.length > 1 ? names.take(names.length - 1).take(2).join(', ') : '';
+  return whole.isEmpty ? channel : whole;
+}
+
 String youTubeCover(String id) => 'https://img.youtube.com/vi/$id/hqdefault.jpg';
 
 /// Reads a track this app stored itself.

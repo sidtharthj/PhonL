@@ -187,7 +187,8 @@ class GoogleLists implements ListAccount, SongLookup {
     // Liked videos hold everything a person liked, not only songs.
     if (onlyMusic && (about['categoryId'] ?? _music) != _music) return null;
     final title = textOf(about['title']) ?? 'Untitled';
-    final artist = textOf(textOf(about['channelTitle'])?.replaceFirst(RegExp(r' - Topic$'), '')) ?? 'Unknown artist';
+    final channel = textOf(textOf(about['channelTitle'])?.replaceFirst(RegExp(r' - Topic$'), '')) ?? 'Unknown artist';
+    final credits = labelCredits(textOf(about['description']) ?? '', channel), artist = labelArtist(channel, credits);
     return WantedSong(
       title: title,
       artist: artist,
@@ -200,6 +201,7 @@ class GoogleLists implements ListAccount, SongLookup {
         duration: duration,
         artUrl: youTubeCover(id),
         link: youTubePage(id),
+        credits: credits,
       ),
     );
   }

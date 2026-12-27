@@ -29,16 +29,20 @@ Map<String, Object?> player({String status = 'OK', String? reason}) => {
       },
     };
 
-Map<String, Object?> result(String id, {String? length = '3:20'}) => {
+Map<String, Object?> result(String id, {String? length = '3:20', String channel = 'Band', String? about}) => {
       'videoRenderer': {
         'videoId': id,
         'title': {'runs': [{'text': '夜'}]},
         'ownerText': {
           'runs': [
-            {'text': 'Band', 'navigationEndpoint': {'browseEndpoint': {'browseId': 'UCabcdefghijklmnopqrstuv'}}},
+            {'text': channel, 'navigationEndpoint': {'browseEndpoint': {'browseId': 'UCabcdefghijklmnopqrstuv'}}},
           ],
         },
         'lengthText': {'simpleText': length ?? ''},
+        if (about != null)
+          'detailedMetadataSnippets': [
+            {'snippetText': {'runs': [{'text': about}]}},
+          ],
       },
     };
 
@@ -78,6 +82,20 @@ void main() {
         ('youtube:$id', '夜', 'Band', const Duration(minutes: 3, seconds: 20), 'https://www.youtube.com/watch?v=$id'));
     final empty = FakeHost((_) => page('ytInitialData', results([])));
     expect(await YouTubeSource(client: empty.client).search('x'), isEmpty);
+  });
+
+  test('an upload by a label tells who plays, also where the channel does not', () async {
+    Future<Track> found(String channel, String about) async => (await YouTubeSource(
+            client: FakeHost((_) => page('ytInitialData', results([result(id, channel: channel, about: about)]))).client)
+        .search('x'))
+        .single;
+    const by = 'Provided to YouTube by Some Label 夜';
+    final many = await found('Release - Topic', '$by · Mina (CV: Oona) · Marlo Finch · Dee · Sable ...');
+    expect((many.artist, many.credits!.many), ('Mina (CV: Oona), Marlo Finch', true));
+    final one = await found('Marlo Finch', '$by · Marlo Finch Paper kites \u2117 2010 Some Label');
+    expect((one.artist, one.credits), ('Marlo Finch', (names: 'Marlo Finch Paper kites', many: false)));
+    expect((await found('Release', by)).artist, 'Release');
+    expect((await found('Marlo Finch', 'Covered by me · Somebody')).credits, isNull);
   });
 
   group('a refusal is final: nothing is sent after it', () {

@@ -1,10 +1,20 @@
 # PhonL: summary
-Last updated: 27 Dec 2026. Version 2.7.3.
+Last updated: 27 Dec 2026. Version 2.7.4.
 
 ## Where things are
 - The app is in `app/`. The app was called SoundLounge up to version 2.4. Version 1.x was another program, which stays in the git history up to `3ab709c`.
 - Installers land in `packaging/out/` (not in git). The Mac app is built by GitHub: `.github/workflows/mac.yml`.
 - Product idea and rules: `docs/PRODUCT.md`. Design: `docs/DESIGN.md`.
+
+## New in 2.7.4
+- **The right recording** (`match.dart`, `finder.dart`): the first real import from Spotify brought covers, because a cover that names the
+  band in its title counted as the band's. Now it matters whose upload it is: the artist's channel, a label's ("Provided to YouTube by",
+  whose names are read from the search result, `Track.credits`), somebody's, or another singer's. More marks of covers are known, also Japanese
+  and Korean. Somebody's upload is only sure when nothing else is in its title and the length fits to 3 seconds.
+- Spotify and some tables tell the number of the recording (ISRC). It is searched for first, and brings the label's own upload of that very
+  recording. Without one, a doubtful song gets a second search with "topic" added.
+- **Two sides, by choice** (`ChooseSides` in `mixtapes.dart`): whatever makes a mixtape of several songs asks first: all on side A, half on
+  each, or from which song on side B starts. `createMixtape` takes the two sides and no longer divides anything itself.
 
 ## New in 2.7.3
 - **Uninstall PhonL**, at the bottom of Settings (`lib/update/uninstall.dart`, `lib/screens/uninstall.dart`): the app, its data folders and
@@ -147,6 +157,8 @@ Last updated: 27 Dec 2026. Version 2.7.3.
 - The web version waits, as decided in December 2026.
 
 ## Checked
+- 2.7.4: 812 automated tests pass, some with what YouTube really answered. Ten songs looked for on the real YouTube (`tool/match_check.dart`):
+  all ten are the original, five of them by their number; one was rightly left to be checked, as the list named the band differently.
 - 2.7.3, uninstalling: Android's emulator, from Settings until the app is gone. Windows: the real uninstaller under another name, with the app still
   open, a file in use and started from its own folder. Mac at GitHub: the real app, several times in a row (`tool/uninstall_check.dart`).
 - 2.7.3: 798 automated tests pass. From a pretend Spotify to a mixtape with a song found on YouTube: the real app on Windows, on a Mac and on
@@ -211,6 +223,7 @@ Last updated: 27 Dec 2026. Version 2.7.3.
 - 2.1, Mac, on GitHub's computer: builds for Intel and Apple Silicon, starts without a frame, menu bar and Dock icons show.
 
 ## Not checked
+- 2.7.4: whether the real Spotify gives the number of the recording to this app. Without it, songs are found by their words.
 - 2.7.3: pressing Uninstall in the installed Windows app itself, and the real Google putting the folder in the bin; a pretend Google does.
 - 2.7.0: running the Windows setup over an older version, and whether a library is kept through Android's update; neither has changed.
 - Spotify: the real one, apart from it knowing the key. How it answers accounts it does not let in is not in its guide, so those messages are a guess.

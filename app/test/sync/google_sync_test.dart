@@ -90,7 +90,7 @@ void main() {
 
   test('two devices come together and stay so', () async {
     await pc.lib.toggleLike(yt(1));
-    final m = await pc.lib.createMixtape(title: 'Mix', songs: [yt(1), yt(2)]);
+    final m = await pc.lib.createMixtape(title: 'Mix', sideA: [yt(1), yt(2)]);
     await phone.lib.toggleLike(yt(3));
     await pc.signIn();
     await phone.signIn();
@@ -192,7 +192,7 @@ void main() {
 
   test('a damaged library on one device deletes nothing on the others', () async {
     await pc.lib.toggleLike(yt(1));
-    final m = await pc.lib.createMixtape(title: 'Mix', songs: [yt(1), yt(2)]);
+    final m = await pc.lib.createMixtape(title: 'Mix', sideA: [yt(1), yt(2)]);
     await pc.signIn();
     await phone.signIn();
     await meet();
@@ -478,7 +478,7 @@ void main() {
     final a = File(p.join(root.path, 'one', 'Band - Own.mp3'))..createSync(recursive: true), b = File(p.join(root.path, 'two', 'Band - Own.mp3'));
     b.createSync(recursive: true);
     await pc.lib.addFiles([a.path]);
-    final m = await pc.lib.createMixtape(title: 'Mix', songs: pc.lib.files);
+    final m = await pc.lib.createMixtape(title: 'Mix', sideA: pc.lib.files);
     await pc.signIn();
     await phone.signIn();
     final far = phone.lib.mixtape(m.id)!.songs.single;

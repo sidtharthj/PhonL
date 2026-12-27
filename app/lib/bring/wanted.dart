@@ -5,13 +5,16 @@ import '../core/models.dart';
 
 /// A song as another place names it.
 class WantedSong {
-  const WantedSong({this.title = '', this.artist = '', this.duration = Duration.zero, this.videoId, this.track});
+  const WantedSong({this.title = '', this.artist = '', this.duration = Duration.zero, this.isrc, this.videoId, this.track});
 
   /// Empty when only [videoId] is known.
   final String title, artist;
 
   /// Zero when it is not known.
   final Duration duration;
+
+  /// The number of this very recording, the same everywhere, where the other place tells it.
+  final String? isrc;
 
   /// The YouTube video it is, when the playlist came from YouTube.
   final String? videoId;
@@ -21,6 +24,12 @@ class WantedSong {
 
   /// For the screen: 'Title, Artist', or what little there is.
   String get words => title.isEmpty ? 'youtu.be/${videoId ?? ''}' : [title, if (artist.isNotEmpty) artist].join(', ');
+}
+
+/// [x] when it has the form of a recording's number, without the dashes some write in it.
+String? isrcOf(Object? x) {
+  final s = x is String ? x.replaceAll('-', '').trim().toUpperCase() : '';
+  return RegExp(r'^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$').hasMatch(s) ? s : null;
 }
 
 class WantedList {

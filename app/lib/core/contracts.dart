@@ -37,7 +37,7 @@ abstract interface class Library implements Listenable {
   Mixtape? mixtape(String id);
 
   /// With [songs], they go over both sides, see [Mixtape.halves].
-  Future<Mixtape> createMixtape({required String title, int labelColor = 0, String note = '', List<Track> songs = const []});
+  Future<Mixtape> createMixtape({required String title, int labelColor = 0, String note = '', List<Track> sideA = const [], List<Track> sideB = const []});
 
   /// Adds the tape or replaces the one with the same id. The same song twice on a side is refused with [FailureKind.storage].
   Future<void> saveMixtape(Mixtape m);

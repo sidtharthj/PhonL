@@ -1,6 +1,9 @@
 /// Plain immutable data shared by every layer. JSON maps are the storage format.
 library;
 
+/// The [names] a label gives with its upload. [many] when the channel belongs to no single artist.
+typedef LabelCredits = ({String names, bool many});
+
 class Track {
   const Track({
     required this.id,
@@ -11,6 +14,7 @@ class Track {
     this.artUrl,
     this.link,
     this.license,
+    this.credits,
   });
 
   /// Global id, `<source>:<native id>`: `youtube:VIDEOID` or `file:<hash>`.
@@ -31,6 +35,9 @@ class Track {
   final Duration duration;
   final String? album;
   final String? artUrl;
+
+  /// Known only right after a search and not kept. Null for everything that is not a label's upload.
+  final LabelCredits? credits;
 
   Map<String, Object?> toJson() => {
         'id': id,

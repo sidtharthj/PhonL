@@ -4,8 +4,8 @@ import 'package:phonl/bring/wanted.dart';
 import 'package:phonl/core/models.dart';
 
 int _n = 0;
-Track t(String title, String artist, int seconds) =>
-    Track(id: 'youtube:${++_n}', title: title, artist: artist, duration: Duration(seconds: seconds));
+Track t(String title, String artist, int seconds, {LabelCredits? credits}) =>
+    Track(id: 'youtube:${++_n}', title: title, artist: artist, duration: Duration(seconds: seconds), credits: credits);
 WantedSong w(String title, [String artist = '', int seconds = 0]) =>
     WantedSong(title: title, artist: artist, duration: Duration(seconds: seconds));
 
@@ -60,12 +60,89 @@ void main() {
 
   test('accents, other scripts and other spellings', () {
     expect(bestMatch(w('Señorita café', 'Beyoncé'), [t('Beyonce - Senorita Cafe', 'BeyoncéVEVO', 200)]).sure, isTrue);
-    expect(bestMatch(w("Don't stop", 'A & B'), [t('A and B - Dont Stop', 'x', 200)]).sure, isTrue);
+    expect(bestMatch(w("Don't stop", 'A & B'), [t('A and B - Dont Stop', 'A and B', 200)]).sure, isTrue);
     expect(bestMatch(w('夜の電車', '青い窓', 198), [t('青い窓「夜の電車」MV', '青い窓', 199)]).sure, isTrue);
     expect(bestMatch(w('Тихий двор', 'Лес и поле', 214), [t('Лес и поле - Тихий двор', 'Лес', 214)]).sure, isTrue);
     // Written in Latin letters on YouTube: the artist and the length speak for it, but someone should look.
     final other = bestMatch(w('夜の電車', 'Aoi Mado', 198), [t('Yoru no densha', 'Aoi Mado', 198)]);
     expect(other.track, isNotNull);
     expect(other.sure, isFalse);
+  });
+
+  // What YouTube really answered.
+  const voices = '平沢唯(CV:豊崎愛生) · 秋山澪(CV:日笠陽子) · 桜高軽音部 · 田井中 ...';
+  final lazy = t('Don\'t say "lazy"', '平沢唯(CV:豊崎愛生), 秋山澪(CV:日笠陽子)', 264, credits: (names: voices, many: true));
+  final covers = [
+    t('[AZKi] - Don\'t say "lazy" / Ho-kago Tea Time', "Ryuji's Holo Music ch.", 259),
+    t('[Nekomata Okayu] - Don\'t say "lazy" / Ho-kago Tea Time', "Ryuji's Holo Music ch.", 263),
+    t('【歌ってみた】Don\'t say ”lazy”／放課後ティータイム（Covered by 岡田奈々）', '岡田奈々', 264),
+    t('Don\'t say "lazy"', 'Shoko Nakagawa OFFICIAL YouTube CHANNEL', 264,
+        credits: (names: 'Shoko Nakagawa Don\'t say "lazy"', many: false)),
+    t('Don\'t say “lazy” (原曲歌手:桜高軽音部)', '歌っちゃ王', 264, credits: (names: '歌っちゃ王 Don\'t ...', many: false)),
+    t('Don\'t say "lazy" (off vocal)', 'Release', 264, credits: (names: voices, many: true)),
+    t('Don\'t say "lazy" / 放課後ティータイム - Bass Cover【原曲ボーカル入り】', 'BSD_MV', 264),
+    t('【カラオケ音源】Don\'t say "lazy" / 桜高軽音部【けいおん！】', "Ryo's Music Lab.", 264),
+  ];
+
+  test('a cover that names the band is not taken for the band', () {
+    for (final artist in ['桜高軽音部', '放課後ティータイム', 'Ho-kago Tea Time', 'Houkago Tea Time']) {
+      for (final title in ['Don\'t say "lazy"', 'Please Don\'t Say You Are Lazy']) {
+        for (final seconds in [0, 262]) {
+          final m = bestMatch(w(title, artist, seconds), [...covers, lazy]);
+          expect(m.track, lazy, reason: '$title, $artist, $seconds');
+        }
+      }
+      for (final c in covers) {
+        expect(bestMatch(w('Don\'t say "lazy"', artist, 264), [c]).sure, isFalse, reason: '${c.title}, $artist');
+      }
+    }
+    expect(bestMatch(w('Don\'t say "lazy"', '桜高軽音部', 264), [...covers, lazy]).sure, isTrue);
+  });
+
+  test('a cover is right when it was asked for', () {
+    final m = bestMatch(w('Don\'t say "lazy"', 'Shoko Nakagawa', 261), [lazy, ...covers]);
+    expect((m.track, m.sure), (covers[3], true));
+  });
+
+  test('the channel of the artist wins over uploads by others', () {
+    final own = t('YOASOBI「アイドル」 Official Music Video', 'YOASOBI and Echoes', 226);
+    final m = bestMatch(w('アイドル', 'YOASOBI', 213), [t('YOASOBI - Idol「アイドル」Lyrics Video [Kan/Rom/Eng]', 'mimanimi', 214), own]);
+    expect((m.track, m.sure), (own, true));
+  });
+
+  test('a channel with another name is known by the credits of the label', () {
+    final video = t('いきものがかり 『ブルーバード』Music Video', 'いきものがかり Official YouTube Channel', 217);
+    final other = t('(Vietsub - Romaji - Kanji) Bluebird (ブルーバード) - Ikimono Gakari', 'Sharpie Origin', 217);
+    final label = t('Blue Bird (2021 Remastered)', 'いきものがかり Official YouTube Channel', 218,
+        credits: (names: 'Ikimonogakari BAKU', many: false));
+    final song = w('ブルーバード', 'Ikimonogakari', 218);
+    final m = bestMatch(song, [other, label, video]);
+    expect((m.track, m.sure), (video, true));
+    // Written in another script it is still likelier than somebody's upload, but someone should look.
+    final n = bestMatch(song, [other, label]);
+    expect((n.track, n.sure), (label, false));
+  });
+
+  test('another song of the artist is not sure for having the words in it', () {
+    final song = w('Home', 'Marlo Finch', 200);
+    final m = bestMatch(song, [t('The long way home', 'Marlo Finch', 212), t('Home', 'Marlo Finch', 209)]);
+    expect((m.track!.title, m.sure), ('Home', true));
+    expect(bestMatch(song, [t('The long way home', 'Marlo Finch', 212)]).sure, isFalse);
+  });
+
+  test('the number of the recording brings the very one, or nothing', () {
+    const song = WantedSong(title: 'Creep', artist: 'Radiohead', duration: Duration(seconds: 238), isrc: 'GBAYE9200070');
+    final right = t('Creep', 'Radiohead', 239, credits: (names: 'Radiohead Creep', many: false));
+    final m = sameRecording(song, [t('Creep', 'Radiohead', 238), right]);
+    expect((m!.track, m.sure, m.others.length), (right, true, 2));
+    for (final wrong in [
+      t('Creep', 'Radiohead', 238), // no label's
+      t('Never Gonna Give You Up', 'Rick Astley', 238, credits: (names: 'Rick Astley Whenever', many: false)),
+      t('Creep (Acoustic)', 'Radiohead', 238, credits: (names: 'Radiohead Creep EP', many: false)),
+      t('Creep', 'Radiohead', 259, credits: (names: 'Radiohead Creep', many: false)),
+    ]) {
+      expect(sameRecording(song, [wrong]), isNull, reason: wrong.title);
+    }
+    expect((isrcOf('gb-aye-92-00070'), isrcOf('x'), isrcOf(null)), ('GBAYE9200070', null, null));
   });
 }

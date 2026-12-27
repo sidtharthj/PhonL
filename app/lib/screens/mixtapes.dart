@@ -92,23 +92,68 @@ void openTape(App app, String id) {
 
 const _maxName = 60;
 
-/// Asks for a name and makes the mixtape. Completes with its id, or with null when cancelled.
+/// Asks how several songs go on the sides, then for a name, and makes the mixtape. Completes with its id, or with null when cancelled.
 Future<String?> newMixtape(App app, {List<Track> songs = const [], String name = ''}) async {
+  final all = {...songs}.toList();
+  final sides = all.length < 2 ? (a: all, b: const <Track>[]) : await app.nav.push<TwoSides>('Two sides', (_) => ChooseSides(songs: all));
+  if (sides == null) return null;
   Mixtape? made;
   await TextEntry.open(
     app,
     'New mixtape',
     TextEntry(
       hint: 'Name of the mixtape',
-      help: songs.length < 2 ? null : 'A mixtape is a playlist with two sides. These songs go over both, in the same order.',
+      help: all.length < 2 ? null : 'Side A: ${size(sides.a)}. Side B: ${size(sides.b, none: 'empty')}.',
       initial: name.characters.take(_maxName).toString(),
       maxLength: _maxName,
-      done: songs.length < 2 ? 'Make mixtape' : 'Save mixtape',
+      done: all.length < 2 ? 'Make mixtape' : 'Save mixtape',
       check: (name) async =>
-          made = await app.library.createMixtape(title: name, labelColor: freshLabel(app.library.mixtapes), songs: songs),
+          made = await app.library.createMixtape(
+              title: name, labelColor: freshLabel(app.library.mixtapes), sideA: sides.a, sideB: sides.b),
     ),
   );
   return made?.id;
+}
+
+typedef TwoSides = ({List<Track> a, List<Track> b});
+
+/// How the songs of a new mixtape go on its sides, always in their order. Completes with [TwoSides].
+class ChooseSides extends StatelessWidget {
+  const ChooseSides({super.key, required this.songs});
+
+  /// Two or more, each once.
+  final List<Track> songs;
+
+  Future<void> _choose(App app, int half) async {
+    final at = await app.nav.push<int>(
+        'First on side B',
+        (_) => WheelList(
+              initial: half - 1,
+              rows: [
+                for (final (i, t) in songs.indexed.skip(1))
+                  WheelRow(t.title, sub: t.artist, detail: '${i + 1}', onSelect: () => app.nav.pop(i)),
+              ],
+            ));
+    if (at != null) _done(app, (a: songs.sublist(0, at), b: songs.sublist(at)));
+  }
+
+  void _done(App app, TwoSides sides) => app.nav.pop(sides);
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context), halves = Mixtape.halves(songs);
+    return WheelList(
+      header: const MessagePanel(
+          glyph: Glyph.tape, title: 'Which songs on which side?', text: 'They keep their order, and you can move them later.'),
+      rows: [
+        WheelRow('All on side A', sub: size(songs), onSelect: () => _done(app, (a: songs, b: const []))),
+        WheelRow('Half on each side',
+            sub: 'A: ${count(halves.a.length, 'song')}, B: ${count(halves.b.length, 'song')}',
+            onSelect: () => _done(app, halves)),
+        WheelRow('Choose where side B starts', chevron: true, onSelect: () => _choose(app, halves.a.length)),
+      ],
+    );
+  }
 }
 
 /// The label color used least so far, so that mixtapes can be told apart without anyone choosing.

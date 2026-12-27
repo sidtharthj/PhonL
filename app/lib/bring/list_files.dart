@@ -192,7 +192,7 @@ final _besidesNames = RegExp(r'[^\p{L}\p{N}]', unicode: true);
 /// A table with named columns. Null when it has none that name a song.
 List<WantedList>? _table(Iterable<List<String>> rows, String file, {required bool needArtist}) {
   List<String>? names;
-  var title = -1, artist = -1, duration = -1, playlist = -1;
+  var title = -1, artist = -1, duration = -1, isrc = -1, playlist = -1;
   final lists = <String, _Maker>{};
   for (final row in rows) {
     if (row.every((cell) => cell.trim().isEmpty)) continue;
@@ -202,6 +202,7 @@ List<WantedList>? _table(Iterable<List<String>> rows, String file, {required boo
       title = column(const ['trackname', 'songtitle', 'title', 'song', 'name', 'track']);
       artist = column(const ['artistnames', 'artistname', 'artistname1', 'artists', 'artist']);
       duration = column(const ['durationms', 'trackdurationms']);
+      isrc = column(const ['isrc', 'trackisrc']);
       playlist = column(const ['playlistname', 'playlist']);
       if (title < 0) return null;
       // Without an artist it may be a table of people, or of the playlists themselves.
@@ -216,6 +217,7 @@ List<WantedList>? _table(Iterable<List<String>> rows, String file, {required boo
       title: cell(title),
       artist: cell(artist).split(';').map((a) => a.trim()).where((a) => a.isNotEmpty).join(', '),
       duration: _duration(double.tryParse(cell(duration))),
+      isrc: isrcOf(cell(isrc)),
     ));
   }
   return names == null ? null : [...lists.values.map((l) => l.done()).nonNulls];

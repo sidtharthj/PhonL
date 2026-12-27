@@ -83,10 +83,10 @@ class FakeLibrary extends ChangeNotifier implements Library {
   @override
   Mixtape? mixtape(String id) => mixtapes.where((m) => m.id == id).firstOrNull;
   @override
-  Future<Mixtape> createMixtape({required String title, int labelColor = 0, String note = '', List<Track> songs = const []}) async {
-    final (:a, :b) = Mixtape.halves(songs);
+  Future<Mixtape> createMixtape(
+      {required String title, int labelColor = 0, String note = '', List<Track> sideA = const [], List<Track> sideB = const []}) async {
     final m = Mixtape(
-        id: 't${_next++}', title: title, labelColor: labelColor, note: note, createdAt: DateTime(2026), sideA: a, sideB: b);
+        id: 't${_next++}', title: title, labelColor: labelColor, note: note, createdAt: DateTime(2026), sideA: sideA, sideB: sideB);
     mixtapes = [m, ...mixtapes];
     notifyListeners();
     return m;

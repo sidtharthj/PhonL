@@ -124,7 +124,21 @@ final Map<String, Go> screens = {
     openTape(r.app, 'e');
   },
   'tape_new': (t, r) async => unawaited(newMixtape(r.app)),
-  'tape_save': (t, r) async => unawaited(saveAsMixtape(r.app, songs, 'Search: harbour')),
+  'tape_sides': (t, r) async => unawaited(saveAsMixtape(r.app, songs, 'Search: harbour')),
+  'tape_sides_b': (t, r) async {
+    unawaited(saveAsMixtape(r.app, songs, 'Search: harbour'));
+    await settle(t);
+    r.app.input.step(2);
+    await t.pump();
+    r.app.input.select();
+  },
+  'tape_save': (t, r) async {
+    unawaited(saveAsMixtape(r.app, songs, 'Search: harbour'));
+    await settle(t);
+    r.app.input.step(1);
+    await t.pump();
+    r.app.input.select();
+  },
   'tape_edit': open('Edit mixtape', const TapeEditor(id: 'a')),
   'tape_add': open('Add songs', const AddSongs(target: TapeTarget('b', TapeSide.a))),
   'tape_add_liked': open('Liked songs', const LikedScreen(target: TapeTarget('b', TapeSide.a))),

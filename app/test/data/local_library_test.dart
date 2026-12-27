@@ -280,10 +280,11 @@ void main() {
       expect(l.mixtape(m.id)!.sideB.map((t) => t.id), [for (var i = 0; i < 500; i++) 'youtube:$i']);
     });
 
-    test('made with songs, they go over both sides in order, each once', () async {
+    test('made with songs, they stay on the side they were given, each once', () async {
       var l = await open();
       final songs = [for (var i = 0; i < 4; i++) track('youtube:0000000000$i')];
-      final m = await l.createMixtape(title: 'Mix', songs: [...songs, songs.first]);
+      final m = await l.createMixtape(
+          title: 'Mix', sideA: [songs[0], songs[1], songs[0]], sideB: [songs[2], songs[3]]);
       songs.clear();
       await l.close();
       l = await open();
@@ -308,7 +309,7 @@ void main() {
     test('several thousand songs are saved quickly', () async {
       final l = await open();
       final songs = [for (var i = 0; i < 10000; i++) track('youtube:$i')];
-      final m = await l.createMixtape(title: 'Huge', songs: songs);
+      final m = await l.createMixtape(title: 'Huge', sideA: songs);
       final watch = Stopwatch()..start();
       for (var i = 0; i < 10; i++) {
         await l.addToMixtape(m.id, TapeSide.a, track('youtube:more$i'));
@@ -338,7 +339,7 @@ void main() {
       var l = await open();
       var calls = 0;
       l.addListener(() => calls++);
-      final a = await l.createMixtape(title: 'First', songs: [track('youtube:00000000001'), track('file:x')]);
+      final a = await l.createMixtape(title: 'First', sideA: [track('youtube:00000000001'), track('file:x')]);
       final b = await l.createMixtape(title: 'B');
       final c = await l.createMixtape(title: 'C');
       expect(l.mixtapes.map((m) => m.title), ['C', 'B', 'First']);
@@ -604,7 +605,7 @@ void main() {
     test('are counted when they come with a backup', () async {
       final l = await open();
       await l.toggleLike(track('youtube:00000000001'));
-      await l.createMixtape(title: 'M', songs: [track('youtube:00000000001')]);
+      await l.createMixtape(title: 'M', sideA: [track('youtube:00000000001')]);
       final j = jsonDecode(l.exportBackup()) as Map<String, dynamic>;
       (j['liked'] as List).add(track('archive:2').toJson());
       j['mixtapes'][0]['id'] = 'other';
@@ -668,7 +669,7 @@ void main() {
     final own = track('file:1', link: path);
     await l.toggleLike(own);
     await l.addRecent(own);
-    await l.createMixtape(title: 'Mix', songs: [own]);
+    await l.createMixtape(title: 'Mix', sideA: [own]);
     for (final key in ['playerQueue', 'playerSpot', 'windowSpot', 'trayKnown']) {
       await l.setSetting(key, path);
     }
@@ -727,7 +728,7 @@ void main() {
       final l = await open();
       Track t(int seconds) => Track(id: 'youtube:abcdefghijk', title: 'A', artist: 'B', duration: Duration(seconds: seconds));
       await l.toggleLike(t(0));
-      final m = await l.createMixtape(title: 'Mix', songs: [t(200)]);
+      final m = await l.createMixtape(title: 'Mix', sideA: [t(200)]);
       await l.updateFileDuration(t(0).id, const Duration(seconds: 201));
       expect(l.liked.single.duration.inSeconds, 201);
       expect(l.mixtape(m.id)!.total.inSeconds, 200);
@@ -739,7 +740,7 @@ void main() {
       final id = l.files.single.id;
       await l.toggleLike(l.files.single);
       await l.addRecent(l.files.single);
-      final m = await l.createMixtape(title: 'Mix', songs: l.files);
+      final m = await l.createMixtape(title: 'Mix', sideA: l.files);
       expect(await l.addToMixtape(m.id, TapeSide.b, l.files.single), isTrue);
       expect(l.mixtape(m.id)!.total, Duration.zero);
       for (final length in const [Duration(minutes: 4), Duration(hours: 3)]) {

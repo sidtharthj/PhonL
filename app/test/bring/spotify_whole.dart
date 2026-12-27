@@ -74,7 +74,7 @@ void wholeWay() {
 
   test('from the browser to a mixtape', () async {
     spotify
-      ..liked.addAll([spotifySong('Low tide', 'Sable Coast', 200)])
+      ..liked.addAll([spotifySong('Low tide', 'Sable Coast', 200, isrc: 'GBAYE9200070')])
       ..playlists.addAll([
         SpotifyList('road', 'Road trip', [
           numbered(0),
@@ -95,7 +95,8 @@ void wholeWay() {
 
     final lists = await s.lists();
     expect([for (final l in lists) (l.title, l.count)], [('Liked on Spotify', null), ('Road trip', 7), ('Ours', 1)]);
-    expect((await s.songs(lists[0])).songs.single.title, 'Low tide');
+    final liked = (await s.songs(lists[0])).songs.single;
+    expect((liked.title, liked.isrc), ('Low tide', 'GBAYE9200070'));
     expect((await s.songs(lists[2])).songs.single.title, 'Song number 5');
     final wanted = await s.songs(lists[1]);
     expect((wanted.title, wanted.songs.length, wanted.leftOut), ('Road trip', 4, 3));

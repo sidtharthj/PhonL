@@ -382,6 +382,7 @@ void main() {
     await open(t, r, 'Queue', const QueueScreen());
     expect(rows(t)[list(t).selected].label, songs[0].title, reason: 'starts at the song that plays');
     await choose(t, r, 'Save as a mixtape');
+    await choose(t, r, 'Half on each side');
     expect(typed(t), 'Kitchen, late');
     await type(t, 'Tonight');
     final m = r.library.mixtapes.first;
@@ -398,9 +399,18 @@ void main() {
     await choose(t, r, 'Paste a link');
     expect(rows(t)[list(t).selected].label, songs[0].title);
     await choose(t, r, 'Save as a mixtape');
+    await choose(t, r, 'Choose where side B starts');
+    expect(title(r), 'First on side B');
+    expect(labels(t), [for (final s in songs.skip(1)) s.title], reason: 'side A cannot be empty');
+    // Back asks again, a song decides.
+    r.app.input.menu();
+    await settle(t);
+    await choose(t, r, 'Choose where side B starts');
+    await choose(t, r, songs[2].title);
     expect(typed(t), 'A shared list');
     await t.testTextInput.receiveAction(TextInputAction.done);
     await settle(t);
+    expect(r.library.mixtapes.single.sideA, songs.sublist(0, 2));
     expect(r.library.mixtapes.single.title, 'A shared list');
     expect(r.library.mixtapes.single.songs, songs);
   });
@@ -410,6 +420,7 @@ void main() {
     await show(t, r);
     unawaited(saveAsMixtape(r.app, songs, 'Long ' * 30));
     await settle(t);
+    await choose(t, r, 'All on side A');
     expect(typed(t).length, 60);
   });
 

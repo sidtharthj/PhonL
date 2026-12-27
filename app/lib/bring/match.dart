@@ -27,10 +27,11 @@ String searchWords(WantedSong song) {
   return words.length <= 150 ? words : words.substring(0, 150).trim();
 }
 
-/// Picks the likeliest of [found]. Being wrong is worse than asking, so [Match.sure] takes a fitting title, a fitting
-/// artist and, where both are known, a fitting length.
+/// Picks the likeliest of [found]. Being wrong is worse than asking, so [Match.sure] takes a fitting title, the right
+/// performer and, where both are known, a fitting length.
 Match bestMatch(WantedSong song, List<Track> found) {
-  final rated = [for (final (i, t) in found.indexed) (track: t, rating: _rate(song, t), place: i)]
+  final homes = _homes(song, found);
+  final rated = [for (final (i, t) in found.indexed) (track: t, rating: _rate(song, t, homes), place: i)]
     ..sort((a, b) {
       final by = b.rating.points.compareTo(a.rating.points);
       return by != 0 ? by : a.place.compareTo(b.place);
@@ -42,38 +43,173 @@ Match bestMatch(WantedSong song, List<Track> found) {
       : Match(track: best.track, sure: best.rating.sure, others: [best.track, ...others.where((t) => t != best.track)]);
 }
 
-({double points, bool possible, bool sure}) _rate(WantedSong song, Track t) {
-  final said = _Words('${t.title} ${t.artist}');
-  final title = said.share(_words(_plain(song.title)));
+/// The answer to a search for the number of the recording. YouTube answers with something else when it does not know
+/// the number, so this takes an upload by a label that fits in length and in title or artist. Null when there is none.
+Match? sameRecording(WantedSong song, List<Track> found) {
+  final fitting = [
+    for (final t in found)
+      if (t.credits != null && (_off(song, t) ?? 0) <= 4)
+        if (_rate(song, t) case final r when r.versions == 0 && (r.title >= 0.75 || r.by == _By.artist)) t,
+  ];
+  if (fitting.isEmpty) return null;
+  final best = bestMatch(song, fitting);
+  return Match(track: best.track ?? fitting.first, sure: true, others: [...{?best.track, ...best.others, ...found}]);
+}
+
+/// The artist's channels, also when they are called something else than [WantedSong.artist], such as the same name in
+/// another script: a label put songs there that name the artist.
+Set<String> _homes(WantedSong song, List<Track> found) {
   final artists = _artists(song.artist);
-  final artist = artists.fold(0.0, (m, a) => math.max(m, said.share(_words(a))));
-  final off = song.duration > Duration.zero && t.duration > Duration.zero
-      ? (song.duration - t.duration).inSeconds.abs()
-      : null;
+  return {
+    for (final t in found)
+      if (t.credits case final c? when !c.many && artists.any((a) => _isBy(a, c.names))) t.artist,
+  };
+}
+
+/// Whose upload it is.
+enum _By {
+  /// The artist's own channel, or an upload by a label that names the artist.
+  artist(1.2),
+
+  /// Somebody's, with the artist in the title. That can be the song itself as well as a cover of it.
+  named(0.6),
+
+  /// A label's, on a channel for many artists, and the names it gives are not the wanted one. Characters of a series
+  /// and their voices are often named instead of the band.
+  label(0.6),
+
+  /// Nobody was asked for.
+  open(0),
+
+  /// Somebody else sings it.
+  other(-0.4);
+
+  const _By(this.points);
+  final double points;
+}
+
+int? _off(WantedSong song, Track t) => song.duration > Duration.zero && t.duration > Duration.zero
+    ? ((song.duration - t.duration).inMilliseconds.abs() / 1000).round()
+    : null;
+
+({double points, bool possible, bool sure, double title, _By by, int versions}) _rate(WantedSong song, Track t, [Set<String> homes = const {}]) {
+  final wanted = _words(_plain(song.title)), artists = _artists(song.artist);
+  final said = _Words(t.title);
+  final title = said.share(wanted), by = _by(artists, t, said, homes), off = _off(song, t);
 
   // Another version of the song: asked for but not offered, or offered but not asked for.
-  final asked = _versions(song.title), offered = _versions(t.title);
-  final other = offered.difference(asked).length, missing = asked.difference(offered).length;
+  final asked = {..._versions(song.title), ..._versions(song.artist)};
+  final offered = {..._versions(t.title), ..._versions(t.artist).intersection(_tellingChannels)};
+  final other = offered.difference(asked).length, missing = _versions(song.title).difference(offered).length;
+
+  // What else the title says: another song by the artist, the name of who sings it here, or a series.
+  final rest = _rest(t, wanted, artists, by), more = math.min(rest, 3);
 
   final time = switch (off) { null => 0.0, <= 3 => 0.5, <= 10 => 0.35, <= 30 => 0.1, <= 60 => -0.2, _ => -0.7 };
-  final own = artists.any((a) => _words(t.artist).join().contains(_words(a).join())) && artist > 0 ? 0.15 : 0.0;
+  // The artist's own, of that length, only written in another script.
+  final elsewhere = title < 0.5 && by == _By.artist && off != null && off <= 4 && said._wide != wanted.any(_isWide);
+  final fits = title >= 0.75 && other == 0 && missing == 0;
   return (
-    points: title + 0.8 * artist + time + own - 0.5 * other - 0.3 * missing,
-    possible: title >= 0.5 && (artists.isEmpty || artist > 0 || title == 1) && (off == null || off <= 240) ||
+    points: (elsewhere ? 0.5 : title) + by.points + time - 0.7 * other - 0.3 * missing - 0.1 * more,
+    possible: title >= 0.5 && (by != _By.other || title == 1) && (off == null || off <= 240) ||
         // The title may be written in another script on YouTube.
-        artist >= 0.6 && off != null && off <= 4,
-    sure: title >= 0.75 && artists.isNotEmpty && artist >= 0.6 && (off == null || off <= 20) && other == 0 && missing == 0,
+        (by == _By.artist || by == _By.named) && off != null && off <= 4,
+    sure: fits &&
+        switch (by) {
+          _By.artist => rest == 0 ? off == null || off <= 20 : off != null && off <= 3,
+          _By.named => rest == 0 && off != null && off <= 3,
+          _ => false,
+        },
+    title: title,
+    by: by,
+    versions: other + missing,
   );
 }
 
-const _marks = {
-  'live': 'live', 'karaoke': 'karaoke', 'cover': 'cover', 'remix': 'remix', 'instrumental': 'instrumental',
-  'acoustic': 'acoustic', 'slowed': 'slowed', 'reverb': 'slowed', 'nightcore': 'nightcore', 'sped': 'sped',
-  '8d': '8d', 'reaction': 'reaction', 'tutorial': 'tutorial', 'lesson': 'tutorial', 'loop': 'loop', 'hour': 'loop',
-  'hours': 'loop', 'teaser': 'teaser', 'trailer': 'teaser', 'mashup': 'mashup', 'demo': 'demo', 'bootleg': 'remix',
+_By _by(List<String> artists, Track t, _Words title, Set<String> homes) {
+  if (artists.isEmpty) return _By.open;
+  final credits = t.credits;
+  if (homes.contains(t.artist) || artists.any((a) => _isBy(a, t.artist) || credits != null && _isBy(a, credits.names))) return _By.artist;
+  if (credits != null) return credits.many ? _By.label : _By.other;
+  return artists.any((a) => title.share(_words(a)) >= 0.6 || _isBy(a, t.title)) ? _By.named : _By.other;
+}
+
+/// Whether [name], of a channel or in the credits, is or holds the artist [a].
+bool _isBy(String a, String name) {
+  final wanted = _words(a), given = _Words(name);
+  if (wanted.isEmpty) return false;
+  if (given.share(wanted) == 1) return true;
+  // 'MarloFinchVEVO', and 'Ho-kago Tea Time' for 'Houkago Teatime'.
+  final one = _loose(wanted.join()), all = _loose(given._all);
+  return one.length >= 5 && all.contains(one) || all.replaceFirst(RegExp(r'(vevo|official|music|channel|tv)+$'), '') == one;
+}
+
+/// Japanese long vowels are written in several ways.
+String _loose(String s) => s.replaceAll('ou', 'o').replaceAllMapped(RegExp(r'([a-z])\1'), (m) => m[1]!);
+
+/// How many words of the title are neither the song, nor the artist, nor packaging.
+int _rest(Track t, List<String> wanted, List<String> artists, _By by) {
+  final known = {
+    ...wanted,
+    for (final a in artists) ..._words(a),
+    if (by == _By.artist) ...{..._words(t.artist), if (t.credits case final c?) ..._words(c.names)},
+  };
+  final joined = _loose(artists.map((a) => _words(a).join()).join(' '));
+  final wide = [for (final w in known) if (_isWide(w)) w]..sort((a, b) => b.length.compareTo(a.length));
+  var n = 0;
+  for (var w in _words(_plain(t.title))) {
+    if (known.contains(w) || _packaging.contains(w) || _marks.containsKey(w)) continue;
+    if (_isWide(w)) {
+      for (final k in wide) {
+        w = w.replaceAll(k, '');
+      }
+      if (w.isEmpty) continue;
+    } else if (w.length > 2 && joined.contains(_loose(w))) {
+      continue;
+    }
+    n++;
+  }
+  return n;
+}
+
+const _packaging = {
+  'official', 'audio', 'video', 'music', 'mv', 'pv', 'hd', 'hq', '4k', 'lyric', 'lyrics', 'visualizer', 'visualiser',
+  'remaster', 'remastered', 'full', 'song', 'original', 'explicit', 'clean', 'feat', 'ft', 'and', 'the', 'a', 'by',
+  'album', 'version', 'ver', 'stereo', 'mono', 'topic', 'vevo', 'フル', '歌詞', '歌詞付き', '公式', '高音質',
 };
 
-Set<String> _versions(String title) => {for (final w in _words(title)) ?_marks[w]};
+const _marks = {
+  'live': 'live', 'karaoke': 'karaoke', 'cover': 'cover', 'covers': 'cover', 'covered': 'cover', 'coverd': 'cover',
+  'tribute': 'cover', 'remix': 'remix', 'instrumental': 'instrumental', 'inst': 'instrumental', 'acapella': 'acapella',
+  'acoustic': 'acoustic', 'slowed': 'slowed', 'reverb': 'slowed', 'nightcore': 'nightcore', 'sped': 'sped',
+  '8d': '8d', 'reaction': 'reaction', 'tutorial': 'tutorial', 'lesson': 'tutorial', 'tabs': 'tutorial',
+  'tab': 'tutorial', 'chords': 'tutorial', 'synthesia': 'tutorial', 'loop': 'loop', 'hour': 'loop', 'hours': 'loop',
+  'teaser': 'teaser', 'trailer': 'teaser', 'mashup': 'mashup', 'demo': 'demo', 'bootleg': 'remix', 'midi': 'midi',
+  'garageband': 'midi', '8bit': 'midi', 'pitched': 'pitched', 'amv': 'amv', 'arrange': 'arranged', 'arranged': 'arranged',
+  'lofi': 'remix', 'utaite': 'cover', 'vtuber': 'cover', 'hololive': 'cover', 'nijisanji': 'cover',
+};
+
+/// Marks of more than one word, and of scripts that put no spaces between them.
+const _phrases = {
+  '歌ってみた': 'cover', 'うたってみた': 'cover', '弾いてみた': 'cover', '叩いてみた': 'cover', '演奏してみた': 'cover',
+  '吹いてみた': 'cover', '踊ってみた': 'cover', 'カバー': 'cover', 'カヴァー': 'cover', '原曲': 'cover', '翻唱': 'cover',
+  '커버': 'cover', 'made famous by': 'cover', 'originally performed': 'cover', 'in the style of': 'cover',
+  'as performed by': 'cover', 'カラオケ': 'karaoke', '노래방': 'karaoke', '伴奏': 'karaoke', 'off vocal': 'instrumental',
+  'without vocal': 'instrumental', 'オルゴール': 'midi', 'music box': 'midi', 'アレンジ': 'arranged', 'ライブ': 'live',
+  'ライヴ': 'live', 'the first take': 'live', '楽譜': 'tutorial', 'コード譜': 'tutorial', '作業用': 'loop', '耐久': 'loop',
+  '時間ループ': 'loop', 'short ver': 'short', 'tv size': 'short', 'tvサイズ': 'short', 'bass boosted': 'boosted',
+};
+
+/// Marks that also count in the name of a channel. A 'Live Lounge' there says little.
+const _tellingChannels = {'cover', 'karaoke', 'nightcore', 'tutorial', 'instrumental'};
+
+Set<String> _versions(String title) {
+  final low = title.toLowerCase();
+  return {
+    for (final w in _words(title)) ?_marks[w],
+    for (final e in _phrases.entries) if (low.contains(e.key)) e.value,
+  };
+}
 
 /// Without what is only packaging: '(feat. Someone)', ' - Remastered 2011', '[Official Video]'.
 String _plain(String title) {
@@ -93,6 +229,8 @@ List<String> _artists(String artist) => [
 
 final _word = RegExp(r'[\p{L}\p{N}\p{M}]+', unicode: true);
 
+bool _isWide(String w) => w.codeUnitAt(0) > 0x2e80;
+
 List<String> _words(String s) => [
       for (final m in _word.allMatches(_fold(s.toLowerCase().replaceAll(RegExp("['\u2019`]"), '').replaceAll('&', ' and '))))
         m[0]!,
@@ -104,11 +242,12 @@ class _Words {
   }
   final Set<String> _set;
   late final String _all;
+  bool get _wide => _set.any(_isWide);
 
   /// How much of [words] is in here. Scripts without spaces give one long word, which is looked for inside.
   double share(List<String> words) => words.isEmpty
       ? 0
-      : words.where((w) => _set.contains(w) || w.codeUnitAt(0) > 0x2e80 && _all.contains(w)).length / words.length;
+      : words.where((w) => _set.contains(w) || _isWide(w) && _all.contains(w)).length / words.length;
 }
 
 const _plainLetters = {

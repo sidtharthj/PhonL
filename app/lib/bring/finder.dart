@@ -42,6 +42,7 @@ class SongFinder extends ChangeNotifier {
               title: e['title'] as String? ?? '',
               artist: e['artist'] as String? ?? '',
               duration: Duration(milliseconds: e['ms'] as int? ?? 0),
+              isrc: isrcOf(e['isrc']),
               videoId: e['video'] as String?),
       ]),
       music,
@@ -67,6 +68,7 @@ class SongFinder extends ChangeNotifier {
               if (s.title.isNotEmpty) 'title': s.title,
               if (s.artist.isNotEmpty) 'artist': s.artist,
               if (s.duration > Duration.zero) 'ms': s.duration.inMilliseconds,
+              if (s.isrc != null) 'isrc': s.isrc,
               if (s.videoId != null) 'video': s.videoId,
               if (_got[i] case final m?) ...{
                 'done': true,
@@ -91,6 +93,10 @@ class SongFinder extends ChangeNotifier {
 
   /// How often the song at hand was asked for in vain.
   int _tries = 0;
+
+  /// Which of its searches the song at hand is at, and what the earlier ones brought.
+  int _ask = 0;
+  List<Track> _seen = const [];
   bool _working = false, _closed = false;
   Timer? _rest;
 
@@ -161,6 +167,7 @@ class SongFinder extends ChangeNotifier {
     try {
       pause = await _look(i, song, () => run == _run);
       _troubles = 0;
+      if (run == _run && _got[i] == null) return _again(run, pause); // another search for the same song
       // YouTube now and then answers a search with nothing at all, so that is believed the second time.
       if (run == _run && song.videoId == null && (_got[i]?.others.isEmpty ?? false) && _got[i]!.track == null && _tries++ == 0) {
         _got[i] = null;
@@ -182,16 +189,26 @@ class SongFinder extends ChangeNotifier {
   void _again(int run, Duration pause) => _rest = Timer(pause, () => unawaited(_step(run)));
 
   void _go(int i, int run, Duration pause) {
-    _tries = 0;
     // The user may have chosen this very song meanwhile.
-    _got[i] ??= const Match();
+    _got[i] ??= bestMatch(list.songs[i], _seen);
+    _tries = _ask = 0;
+    _seen = const [];
     _at = _next(i);
     if (finished) return _stop(null);
     notifyListeners();
     _again(run, pause);
   }
 
-  /// Fills in song [i], and more when they come with it. Answers how long to wait before the next.
+  /// What to search for, one after the other until something is surely right. The number of the recording finds the
+  /// upload by the artist's own label, but not every label tells it. 'topic' brings such uploads to the front.
+  List<String> _searches(WantedSong song) {
+    final words = searchWords(song);
+    if (official) return [words, ?song.isrc]; // there each search counts
+    return [?song.isrc, words, if (song.isrc == null && song.artist.isNotEmpty) '$words topic'];
+  }
+
+  /// Fills in song [i], and more when they come with it, or leaves it empty when it takes another search. Answers how
+  /// long to wait before the next.
   Future<Duration> _look(int i, WantedSong song, bool Function() still) async {
     void put(int i, Match m) {
       if (still()) _got[i] ??= m;
@@ -199,9 +216,22 @@ class SongFinder extends ChangeNotifier {
 
     final lookup = official ? _lookup : null;
     if (song.videoId == null) {
-      final words = searchWords(song);
-      put(i, bestMatch(song, lookup == null ? await _music.search(words, limit: 10) : await lookup.look(words)));
-      return lookup == null ? paces.search : paces.official;
+      final all = _searches(song), at = math.min(_ask, all.length - 1), words = all[at];
+      final found = lookup == null ? await _music.search(words, limit: 15) : await lookup.look(words);
+      final pause = lookup == null ? paces.search : paces.official;
+      if (!still()) return pause;
+      final number = words == song.isrc, last = at == all.length - 1;
+      final match = !number
+          ? bestMatch(song, {..._seen, ...found}.toList())
+          : sameRecording(song, found) ?? (last ? bestMatch(song, _seen) : null);
+      if (match != null && (match.sure || last || found.isEmpty)) {
+        put(i, match);
+      } else if (_got[i] == null) {
+        // What a search for a number brings besides the recording has nothing to do with the song.
+        if (!number) _seen = found;
+        _ask = at + 1;
+      }
+      return pause;
     }
     if (lookup == null) {
       put(i, Match(track: await _music.video(song.videoId!), sure: true));

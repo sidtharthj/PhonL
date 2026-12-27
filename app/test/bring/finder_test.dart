@@ -40,6 +40,7 @@ class _Music implements MusicSource {
 class _Official implements SongLookup {
   final asked = <Object>[];
   AppFailure? failure;
+  List<Track> Function(String words)? answer;
   @override
   bool canLook = true;
   @override
@@ -49,7 +50,7 @@ class _Official implements SongLookup {
       canLook = false;
       throw f;
     }
-    return [t(words.replaceAll(' ', '_'), words)];
+    return answer?.call(words) ?? [t(words.replaceAll(' ', '_'), words)];
   }
 
   @override
@@ -281,5 +282,58 @@ void main() {
     f.dispose();
     hold.complete([t('a', 'One')]);
     await rest(f);
+  });
+
+  group('several searches for one song', () {
+    const song = WantedSong(title: 'One', artist: 'Marlo Finch', duration: Duration(minutes: 3), isrc: 'GBAYE9200070');
+    Track label(String id) => Track(
+        id: 'youtube:$id', title: 'One', artist: 'Marlo Finch', duration: const Duration(minutes: 3),
+        credits: (names: 'Marlo Finch One', many: false));
+
+    test('the number of the recording is enough when YouTube knows it', () async {
+      music.answer = (_) => [label('right')];
+      final f = make([song]);
+      await run(f);
+      expect((music.asked.join(), f.songs.single.id, f.stateOf(0)), ('GBAYE9200070', 'youtube:right', SongState.found));
+    });
+
+    test('otherwise the words follow, and the number is kept until then', () async {
+      music.answer = (q) => q == 'GBAYE9200070' ? [t('junk', 'Race across Europe', 'Pitch Side')] : [t('own', 'One')];
+      final f = make([song]);
+      final g = SongFinder.fromJson((jsonDecode(jsonEncode(f.toJson())) as Map).cast(), music, paces: _none);
+      await run(g);
+      expect(music.asked, ['GBAYE9200070', 'Marlo Finch One']);
+      expect((g.songs.single.id, g.matchOf(0)!.others.length), ('youtube:own', 1));
+    });
+
+    test('in doubt it looks once more, and takes the best of both', () async {
+      final cover = t('cover', 'Marlo Finch - One (Cover)', 'Somebody');
+      music.answer = (q) => q.endsWith('topic') ? [label('right')] : [cover];
+      final f = make([w('One')]);
+      await run(f);
+      expect(music.asked, ['Marlo Finch One', 'Marlo Finch One topic']);
+      expect((f.songs.single.id, f.stateOf(0)), ('youtube:right', SongState.found));
+      expect(f.matchOf(0)!.others, contains(cover));
+    });
+
+    test('the official search spends a second one on the number only in doubt', () async {
+      final o = _Official()..answer = (q) => q == 'GBAYE9200070' ? [label('right')] : [t('near', 'One (Remix)')];
+      final f = make([song], lookup: o);
+      await run(f);
+      expect((o.asked.join('; '), f.songs.single.id), ('Marlo Finch One; GBAYE9200070', 'youtube:right'));
+      final p = _Official()..answer = (_) => [t('near', 'One (Remix)')];
+      final g = make([song], lookup: p);
+      await run(g);
+      expect((p.asked.length, g.stateOf(0), g.songs.single.id), (2, SongState.unsure, 'youtube:near'));
+    });
+
+    test('what the first brought stays when the second fails', () async {
+      music.answer = (q) => q.endsWith('topic')
+          ? throw const AppFailure(FailureKind.unknown, 'Unreadable.')
+          : [t('near', 'One (Remix)')];
+      final f = make([w('One')]);
+      await run(f);
+      expect((f.finished, f.stateOf(0), f.songs.single.id), (true, SongState.unsure, 'youtube:near'));
+    });
   });
 }

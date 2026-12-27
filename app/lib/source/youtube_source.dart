@@ -154,14 +154,18 @@ class YouTubeSource implements MusicSource {
 
   Iterable<Track> _tracks(Iterable<Video> videos) => videos
       .where((v) => !v.isLive && v.duration != null)
-      .map((v) => Track(
-            id: 'youtube:${v.id.value}',
-            title: _text(v.title, 'Untitled'),
-            artist: _artist(v.author),
-            duration: v.duration!,
-            artUrl: youTubeCover(v.id.value),
-            link: youTubePage(v.id.value),
-          ))
+      .map((v) {
+        final channel = _artist(v.author), credits = labelCredits(v.description, channel);
+        return Track(
+          id: 'youtube:${v.id.value}',
+          title: _text(v.title, 'Untitled'),
+          artist: labelArtist(channel, credits),
+          duration: v.duration!,
+          artUrl: youTubeCover(v.id.value),
+          link: youTubePage(v.id.value),
+          credits: credits,
+        );
+      })
       .toSet();
 
   static String _artist(String author) => _text(author.replaceFirst(RegExp(r' - Topic$'), ''), 'Unknown artist');

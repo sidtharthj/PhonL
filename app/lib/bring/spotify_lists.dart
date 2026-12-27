@@ -235,6 +235,7 @@ class SpotifyLists implements ListAccount {
       title: title,
       artist: [for (final a in objectsIn(item['artists'])) ?textOf(a['name'])].take(2).join(', '),
       duration: Duration(milliseconds: ms is num && ms > 0 ? ms.toInt() : 0),
+      isrc: isrcOf(objectIn(item['external_ids'])['isrc']),
     );
   }
 

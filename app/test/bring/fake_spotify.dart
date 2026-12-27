@@ -8,12 +8,13 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 
 /// A song as Spotify describes it.
-Map<String, Object?> spotifySong(String title, String artist, int seconds, {String type = 'track', bool local = false}) => {
+Map<String, Object?> spotifySong(String title, String artist, int seconds, {String type = 'track', bool local = false, String? isrc}) => {
       'id': local ? null : base64Url.encode(utf8.encode('$title$artist')).replaceAll(RegExp('[^0-9A-Za-z]'), '0'),
       'name': title,
       'type': type,
       'is_local': local,
       'duration_ms': seconds * 1000,
+      if (isrc != null) 'external_ids': {'isrc': isrc},
       if (type == 'track') 'artists': [for (final a in artist.split(' & ')) {'name': a}],
     };
 

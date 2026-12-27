@@ -157,11 +157,19 @@ void main() {
     r.app.input.menu();
     await settle(t);
 
+    // Which side the songs go on is the user's choice, and going back from it saves nothing.
     await choose(t, r, 'Save as a mixtape');
+    expect(labels(t), ['All on side A', 'Half on each side', 'Choose where side B starts']);
+    r.app.input.menu();
+    await settle(t);
+    expect((title(r), r.library.mixtapes.length), ('Bringing in', 0));
+    await choose(t, r, 'Save as a mixtape');
+    await choose(t, r, 'All on side A');
     await choose(t, r, 'Save mixtape');
     await settle(t);
     final m = r.library.mixtapes.single;
     expect((m.title, title(r)), ('My songs', 'My songs'));
+    expect(m.sideB, isEmpty);
     expect([for (final s in m.songs) s.title], ['Last bus home', 'Low tide (Live)', 'Kaldt vann', 'Paper kites']);
     expect(r.app.bringing.value, isNull);
     r.app.input.menu();
@@ -248,6 +256,7 @@ void main() {
     await choose(t, r, 'Road trip');
     expect(find.text('3 of 3 songs found. 1 more could not be brought in.'), findsOneWidget);
     await choose(t, r, 'Save as a mixtape');
+    await choose(t, r, 'Half on each side');
     await choose(t, r, 'Save mixtape');
     expect(r.library.mixtapes.single.songs, songs3);
     // The sign-in lasts while the app is open.

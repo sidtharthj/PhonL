@@ -196,7 +196,7 @@ Future<void> _run(App app, String dir) async {
   app.bring(lists.single);
   final bringing = app.bringing.value!;
   if (await until(() => !bringing.working, 40) && bringing.finished) {
-    final made = await app.library.createMixtape(title: bringing.list.title, songs: bringing.songs);
+    final made = await app.library.createMixtape(title: bringing.list.title, sideA: bringing.songs);
     _log('${made.songs.length == 1 ? 'ok' : 'FAILED'} playlist from a file: ${[for (final t in made.songs) t.title]}');
   } else {
     _log('note playlist from a file: ${bringing.done} of ${bringing.total}, ${bringing.trouble}');
@@ -217,11 +217,16 @@ Future<void> _run(App app, String dir) async {
   try {
     final found = await app.music.search('Rick Astley Never Gonna Give You Up', limit: 5);
     _log('ok search: ${found.length} found, first ${found.first.title}');
-    app.play([found.first], 0);
-    final ok = await until(() => moving() || p.state.value.status == PlayerStatus.failed, 40);
-    _log('${ok && moving() ? 'ok' : 'note'} YouTube plays: ${now()}');
-    await Future<void>.delayed(const Duration(seconds: 4));
-    _log('YouTube after a while: ${now()}');
+    // Also what the import from the pretend Spotify found: a label's upload, which could be closed to other players.
+    final brought = [for (final m in app.library.mixtapes) if (m.title == 'Liked on Spotify') ...m.songs];
+    for (final t in [found.first, ...brought]) {
+      app.play([t], 0);
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      final ok = await until(() => moving() || p.state.value.status == PlayerStatus.failed, 40);
+      _log('${ok && moving() ? 'ok' : 'note'} YouTube plays: ${now()}');
+      await Future<void>.delayed(const Duration(seconds: 4));
+      _log('YouTube after a while: ${now()}');
+    }
     if (p.state.value.status == PlayerStatus.playing) await p.toggle();
   } catch (e) {
     _log('note YouTube: $e');
@@ -291,7 +296,7 @@ Future<void> _kinds(App app, String dir, Future<bool> Function(bool Function(), 
 Future<void> _spotify(App app, Future<bool> Function(bool Function(), int) until) async {
   void say(String what, bool ok, [Object? more = '']) => _log('${ok ? 'ok' : 'FAILED'} Spotify: $what $more');
   final spotify = await FakeSpotify.open();
-  spotify.liked.addAll([spotifySong('Numb', 'Linkin Park', 187), null]);
+  spotify.liked.addAll([spotifySong('Creep', 'Radiohead', 238, isrc: 'GBAYE9200070'), null]);
   final account = SpotifyLists(
     clientId: FakeSpotify.clientId,
     accounts: spotify.accounts,
@@ -314,10 +319,10 @@ Future<void> _spotify(App app, Future<bool> Function(bool Function(), int) until
     await press(); // Liked on Spotify
     final there = await until(() => app.bringing.value != null, 10);
     final f = app.bringing.value;
-    say('a playlist arrives', there && f!.list.title == 'Liked on Spotify' && f.list.songs.single.artist == 'Linkin Park' && f.list.leftOut == 1);
+    say('a playlist arrives', there && f!.list.title == 'Liked on Spotify' && f.list.songs.single.artist == 'Radiohead' && f.list.leftOut == 1);
     if (there && await until(() => !f!.working, 30) && f!.finished) {
-      final made = await app.library.createMixtape(title: f.list.title, songs: f.songs);
-      say('it is a mixtape', made.songs.length == 1, [for (final t in made.songs) t.title]);
+      final made = await app.library.createMixtape(title: f.list.title, sideA: f.songs);
+      say('it is a mixtape', made.songs.length == 1, [for (final t in made.songs) '${t.title}, ${t.artist}, ${t.duration.inSeconds} s, ${f.stateOf(0).name}']);
     } else {
       _log('note Spotify: YouTube did not answer, ${f?.trouble}');
     }
