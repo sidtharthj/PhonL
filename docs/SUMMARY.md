@@ -10,7 +10,8 @@ Last updated: 27 Dec 2026. Version 2.7.3.
 - **Uninstall PhonL**, at the bottom of Settings (`lib/update/uninstall.dart`, `lib/screens/uninstall.dart`): the app, its data folders and
   sign-ins, and the copy in Google Drive unless the user keeps it. The files there are deleted, the folder goes to Drive's bin, because
   the user may have put something in it. Windows: the uninstaller with `/ALL=1`; without it, from Windows' settings, the library stays.
-  Android: the system asks and does the rest. Mac: the app empties its own folders, then puts itself in the Trash or lets Finder show it.
+  Android: the system asks and does the rest. Mac: the app empties its own folders, and Finder shows it for the user to drag to the
+  Trash, because the sandbox does not let it do that itself.
 - Builds have a Spotify key, so the import of Spotify playlists is there for the first time: Mixtapes, Bring in a playlist.
 - **A Spotify of our own** (`app/test/bring/fake_spotify.dart`): a small web server as strict as Spotify's guide of December 2026. The tests and
   `player_check.dart` go the whole way against it, from the sign-in in the browser to the finished mixtape. It found two faults, both fixed:

@@ -42,7 +42,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     super.awakeFromNib()
   }
 
-  /// See lib/update/uninstall.dart. Answers whether the app is in the Trash.
+  /// See lib/update/uninstall.dart. The sandbox refuses to put the app in the Trash, so Finder shows it.
   private func listenForRemoval(_ controller: FlutterViewController) {
     FlutterMethodChannel(name: "phonl/remove", binaryMessenger: controller.engine.binaryMessenger)
       .setMethodCallHandler { call, result in
@@ -50,13 +50,8 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
         if let id = Bundle.main.bundleIdentifier {
           UserDefaults.standard.removePersistentDomain(forName: id)
         }
-        let app = Bundle.main.bundleURL
-        NSWorkspace.shared.recycle([app]) { _, error in
-          DispatchQueue.main.async {
-            if error != nil { NSWorkspace.shared.activateFileViewerSelecting([app]) }
-            result(error == nil)
-          }
-        }
+        NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+        result(nil)
       }
   }
 

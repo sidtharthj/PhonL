@@ -21,13 +21,13 @@ void main() {
 
   test('in its container, all that the app and the system have kept for it goes', () async {
     const library = 'Library/Containers/phonl/Data/Library';
-    for (final f in ['Application Support/phonl/library/liked.json', 'Caches/phonl/update/a.dmg', 'Caches/other/b', 'WebKit/c/d', 'Cookies/e', 'Preferences/f']) {
+    for (final f in ['Application Support/phonl/library/liked.json', 'Caches/phonl/update/a.dmg', 'Caches/other/b', 'WebKit/c/d', 'Cookies/e', 'Preferences/f', '../tmp/g']) {
       put('$library/$f');
     }
     put('Music/song.mp3');
     put('Library/Preferences/other');
     await empty(library);
-    for (final gone in ['Application Support/phonl', 'Caches', 'WebKit', 'Cookies', 'Preferences']) {
+    for (final gone in ['Application Support/phonl', 'Caches', 'WebKit', 'Cookies', 'Preferences', '../tmp']) {
       expect(there('$library/$gone'), isFalse, reason: gone);
     }
     expect([there('Music/song.mp3'), there('Library/Preferences/other')], [true, true]);

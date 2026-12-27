@@ -67,12 +67,12 @@ class AndroidRemover implements Remover {
   Future<void> afterwards() async {}
 }
 
-/// The app is shut in, for safety. It can empty its own folders, but whether it may put itself in the Trash is up to
-/// the Mac. Otherwise Finder shows the app, and the user drags it there.
+/// The app is shut in, for safety. It can empty its own folders, but the Mac does not let it put itself in the Trash.
+/// Finder shows it instead, and the user drags it there.
 class MacRemover implements Remover {
   const MacRemover();
   @override
-  String get how => 'PhonL closes. If Finder opens and shows PhonL, drag it to the Trash.';
+  String get how => 'PhonL closes and Finder shows it. Drag it to the Trash there.';
   @override
   bool get forgetsPages => true;
   @override
@@ -93,9 +93,11 @@ Future<void> emptyMacFolders(Directory support, Directory caches) async {
   for (final path in [
     support.path,
     caches.path,
-    if (contained)
+    if (contained) ...[
+      p.join(p.dirname(library), 'tmp'),
       for (final name in const ['Caches', 'WebKit', 'HTTPStorages', 'Cookies', 'Preferences', 'Saved Application State'])
         p.join(library, name),
+    ],
   ]) {
     // A link would lead to a folder of the user's.
     if (await FileSystemEntity.type(path, followLinks: false) != FileSystemEntityType.directory) continue;
