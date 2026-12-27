@@ -207,11 +207,12 @@ class SpotifyLists implements ListAccount {
     return found.values.toList();
   }
 
-  /// Null for playlists the user only follows: Spotify gives their songs to nobody but the owner.
+  /// Null for playlists the user only follows: Spotify gives their songs to nobody but the owner and who may change
+  /// them, and leaves out the number of songs for everybody else.
   static AccountList? _own(Object? entry, String me) {
     final p = objectIn(entry), id = p['id'], count = objectIn(p['items'] ?? p['tracks'])['total'];
     if (id is! String || !_isId(id)) return null;
-    if (objectIn(p['owner'])['id'] != me && p['collaborative'] != true) return null;
+    if (objectIn(p['owner'])['id'] != me && (p['collaborative'] != true || count is! num)) return null;
     return AccountList(id: id, title: textOf(p['name']) ?? 'Untitled', count: count is num ? count.toInt() : null);
   }
 
@@ -280,7 +281,9 @@ class SpotifyLists implements ListAccount {
       }
       if (r.statusCode == 429) {
         final rest = _restIn(r);
-        if (rest > _longestWait || ++rests > 5) throw _rest(rest);
+        // What an app may ask in a longer time is used up. Spotify wants no further try by itself then.
+        final usedUp = objectIn(answerIn(r)?['error'])['reason'] == 'QUOTA_EXCEEDED' || answerIn(r)?['reason'] == 'QUOTA_EXCEEDED';
+        if (usedUp || rest > _longestWait || ++rests > 5) throw _rest(rest);
         await _wait(rest);
       } else if (r.statusCode >= 500 && !stumbled) {
         stumbled = true; // one more try when Spotify itself stumbles

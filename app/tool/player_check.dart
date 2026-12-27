@@ -1,5 +1,5 @@
 // Plays music in the real app and says what happened: files of every kind, a mixtape with all its moves, a sync with
-// another device over a pretend Google, a search while typing and a YouTube song. With a library of its own in a new
+// another device over a pretend Google, a playlist from a pretend Spotify, a search while typing and a YouTube song. With a library of its own in a new
 // folder, never the user's.
 //   flutter run --release -t tool/player_check.dart
 // Lines begin with CHECK. YouTube may turn away a computer in a data centre; that is noted, not counted as a failure.
@@ -12,18 +12,24 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:phonl/bring/doorway.dart';
 import 'package:phonl/bring/list_files.dart';
+import 'package:phonl/bring/spotify_lists.dart';
 import 'package:phonl/core/contracts.dart';
 import 'package:phonl/core/models.dart';
 import 'package:phonl/desktop/desktop_window.dart';
 import 'package:phonl/device/feedback.dart';
 import 'package:phonl/main.dart' as real;
 import 'package:phonl/screens/app.dart';
+import 'package:phonl/screens/bring.dart';
 import 'package:phonl/data/local_library.dart';
 import 'package:phonl/screens/deck.dart';
 import 'package:phonl/sync/drive.dart';
 import 'package:phonl/sync/google_sync.dart';
 
+import 'package:url_launcher/url_launcher.dart';
+
+import '../test/bring/fake_spotify.dart';
 import '../test/sync/fake_google.dart';
 import 'test_songs.dart';
 
@@ -186,16 +192,17 @@ Future<void> _run(App app, String dir) async {
   _log('ok the sounds were played');
 
   // A playlist from a file, as far as YouTube lets a computer look for its songs.
-  final lists = readLists('Road trip.csv', utf8.encode('Track Name,Artist Name(s)\nNumb,Linkin Park\nCreep,Radiohead\n'));
+  final lists = readLists('Road trip.csv', utf8.encode('Track Name,Artist Name(s)\nCreep,Radiohead\n'));
   app.bring(lists.single);
   final bringing = app.bringing.value!;
   if (await until(() => !bringing.working, 40) && bringing.finished) {
     final made = await app.library.createMixtape(title: bringing.list.title, songs: bringing.songs);
-    _log('${made.songs.length == 2 ? 'ok' : 'FAILED'} playlist from a file: ${[for (final t in made.songs) t.title]}');
+    _log('${made.songs.length == 1 ? 'ok' : 'FAILED'} playlist from a file: ${[for (final t in made.songs) t.title]}');
   } else {
     _log('note playlist from a file: ${bringing.done} of ${bringing.total}, ${bringing.trouble}');
   }
   app.bring(null);
+  await _spotify(app, until);
 
   // What a restart would find.
   final lib = app.library as LocalLibrary;
@@ -277,6 +284,49 @@ Future<void> _kinds(App app, String dir, Future<bool> Function(bool Function(), 
   say('it goes on where it was put while paused',
       await until(() => good() && p.position.value.inMilliseconds > 3200, 5) && p.position.value.inMilliseconds < 5000);
   await p.toggle();
+}
+
+/// Signs in to a Spotify that is not one, with the page a user has, and brings a playlist in. The way back is the real one:
+/// a small server on a computer, and on a phone the system, which opens the app again.
+Future<void> _spotify(App app, Future<bool> Function(bool Function(), int) until) async {
+  void say(String what, bool ok, [Object? more = '']) => _log('${ok ? 'ok' : 'FAILED'} Spotify: $what $more');
+  final spotify = await FakeSpotify.open();
+  spotify.liked.addAll([spotifySong('Numb', 'Linkin Park', 187), null]);
+  final account = SpotifyLists(
+    clientId: FakeSpotify.clientId,
+    accounts: spotify.accounts,
+    api: spotify.api,
+    doorway: Platform.isAndroid ? AppLinkDoorway.new : LoopbackDoorway.new,
+    openBrowser: (page) => pretendBrowser(page, follow: (uri) => launchUrl(uri, mode: LaunchMode.externalApplication)),
+    patience: const Duration(seconds: 20),
+  );
+  Future<void> press() async {
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    app.input.select();
+  }
+
+  unawaited(app.nav.push<void>('Spotify', (_) => AccountListsScreen(account: account)));
+  await press(); // Sign in
+  final signed = await until(() => account.signedIn, 25);
+  say('signed in through the browser', signed, spotify.faults);
+  if (signed) {
+    await until(() => spotify.asked.any((a) => a.contains('/me/playlists')), 5);
+    await press(); // Liked on Spotify
+    final there = await until(() => app.bringing.value != null, 10);
+    final f = app.bringing.value;
+    say('a playlist arrives', there && f!.list.title == 'Liked on Spotify' && f.list.songs.single.artist == 'Linkin Park' && f.list.leftOut == 1);
+    if (there && await until(() => !f!.working, 30) && f!.finished) {
+      final made = await app.library.createMixtape(title: f.list.title, songs: f.songs);
+      say('it is a mixtape', made.songs.length == 1, [for (final t in made.songs) t.title]);
+    } else {
+      _log('note Spotify: YouTube did not answer, ${f?.trouble}');
+    }
+  }
+  say('nothing it does not allow', spotify.faults.isEmpty, spotify.faults);
+  app.bring(null);
+  app.nav.home();
+  account.close();
+  await spotify.close();
 }
 
 /// This library and that of another device, each in its own folder, over a Google that is not one.

@@ -10,6 +10,7 @@ import 'package:phonl/bring/wanted.dart';
 import 'package:phonl/core/models.dart';
 
 import '../source/fakes.dart';
+import 'spotify_whole.dart';
 
 const token = 'BQ-very-secret', code = 'code-secret';
 
@@ -45,6 +46,8 @@ Map<String, Object?> song(String id, {String type = 'track', bool local = false,
     };
 
 void main() {
+  group('the whole way', wholeWay);
+
   late FakeHost host;
   late DateTime now;
   late List<Duration> waits;

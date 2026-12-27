@@ -40,7 +40,7 @@ nobody has used for about six months, after an e-mail.
 
 ## Spotify
 
-Spotify gives keys to accounts with Premium, for up to five people.
+Spotify gives keys to accounts with Premium, for you and up to five others, whom you add under **User Management** there.
 
 1. Open [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard), sign in and press **Create app**. Name `PhonL`.
 2. Add both redirect addresses, exactly like this:
