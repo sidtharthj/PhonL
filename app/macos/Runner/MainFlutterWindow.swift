@@ -54,12 +54,25 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     FlutterMethodChannel(name: "phonl/remove", binaryMessenger: controller.engine.binaryMessenger)
       .setMethodCallHandler { call, result in
         guard call.method == "remove" else { return result(FlutterMethodNotImplemented) }
-        if let id = Bundle.main.bundleIdentifier {
-          UserDefaults.standard.removePersistentDomain(forName: id)
-        }
+        Self.forgetPreferences()
+        // The system writes some down again while the app closes.
+        NotificationCenter.default.addObserver(
+          forName: NSApplication.willTerminateNotification, object: nil, queue: nil
+        ) { _ in Self.forgetPreferences() }
         NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
         result(nil)
       }
+  }
+
+  private static func forgetPreferences() {
+    guard let id = Bundle.main.bundleIdentifier else { return }
+    UserDefaults.standard.removePersistentDomain(forName: id)
+    // Waits until the system has written that down. Otherwise it would do so after the file is gone.
+    CFPreferencesAppSynchronize(id as CFString)
+    let library = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first
+    if let file = library?.appendingPathComponent("Preferences/\(id).plist") {
+      try? FileManager.default.removeItem(at: file)
+    }
   }
 
   /// Within a quarter of the screen: half its height and half its width.
