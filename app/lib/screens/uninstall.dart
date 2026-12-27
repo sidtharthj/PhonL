@@ -51,10 +51,8 @@ class _UninstallScreenState extends State<UninstallScreen> {
         }
         if (!mounted) return;
       }
-      _app.removing = true;
-      await _remover.remove();
+      await _remover.remove(_app.close);
     } catch (e) {
-      _app.removing = false;
       if (e is! AppFailure) debugPrint('$e');
       _error = e;
     }

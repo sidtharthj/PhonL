@@ -17,11 +17,8 @@ abstract interface class Remover {
   /// Whether the app has to forget YouTube's pages itself, because nobody else takes them away.
   bool get forgetsPages;
 
-  /// Hands over to the system. On a computer the app closes for it.
-  Future<void> remove();
-
-  /// Called after [remove], when the library is closed and nothing writes any more.
-  Future<void> afterwards();
+  /// Hands over to the system. On a computer the app closes for it. After [close], nothing writes any more.
+  Future<void> remove(Future<void> Function() close);
 }
 
 /// Null where the app was not installed, such as a copy started from some folder.
@@ -44,14 +41,11 @@ class WindowsRemover implements Remover {
   @override
   bool get forgetsPages => false;
   @override
-  Future<void> remove() async {
+  Future<void> remove(Future<void> Function() close) async {
     await Process.start(uninstaller.path, const ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/ALL=1'],
         mode: ProcessStartMode.detached);
     desktopHousing?.quit();
   }
-
-  @override
-  Future<void> afterwards() async {}
 }
 
 /// Android asks the user, and takes the app's own storage away with it.
@@ -62,9 +56,7 @@ class AndroidRemover implements Remover {
   @override
   bool get forgetsPages => false;
   @override
-  Future<void> remove() => _channel.invokeMethod<void>('remove');
-  @override
-  Future<void> afterwards() async {}
+  Future<void> remove(Future<void> Function() close) => _channel.invokeMethod<void>('remove');
 }
 
 /// The app is shut in, for safety. It can empty its own folders, but the Mac does not let it put itself in the Trash.
@@ -76,13 +68,13 @@ class MacRemover implements Remover {
   @override
   bool get forgetsPages => true;
   @override
-  Future<void> remove() async {
+  Future<void> remove(Future<void> Function() close) async {
+    // All of it before the app asks to be closed: from then on the Mac may end it at any moment.
+    await close();
+    await emptyMacFolders(await appFolder(), await getApplicationCacheDirectory());
     await _channel.invokeMethod<void>('remove');
     desktopHousing?.quit();
   }
-
-  @override
-  Future<void> afterwards() async => emptyMacFolders(await appFolder(), await getApplicationCacheDirectory());
 }
 
 /// [support] and [caches] are the app's own. When they lie in the app's container, so is all of its Library folder, and

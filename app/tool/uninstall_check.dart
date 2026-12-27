@@ -2,6 +2,7 @@
 // thrown away afterwards; .github/workflows/mac.yml looks at what is left.
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/widgets.dart';
 import 'package:phonl/desktop/desktop_window.dart';
@@ -26,6 +27,13 @@ Future<void> main() async {
 }
 
 Future<void> _run(App app) async {
+  // Asked after the app's own, and slow about it: a Mac that does not wait for the answer gives itself away.
+  AppLifecycleListener(onExitRequested: () async {
+    await Future<void>.delayed(const Duration(seconds: 2));
+    stdout.writeln('CHECK closed properly');
+    await stdout.flush();
+    return AppExitResponse.exit;
+  });
   await Future<void>.delayed(const Duration(seconds: 3));
   await app.library.setSetting('skin', 1);
   unawaited(app.nav.push<void>('Settings', (_) => const SettingsScreen()));

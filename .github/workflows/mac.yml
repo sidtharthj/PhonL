@@ -66,20 +66,22 @@ jobs:
       - name: Uninstall it
         run: |
           rm -rf /Applications/PhonL.app && cp -R build/macos/Build/Products/Release/PhonL.app /Applications/
-          OWN=~/Library/Containers/com.soundlounge.soundlounge/Data/Library
-          "/Applications/PhonL.app/Contents/MacOS/"* > uninstall.txt 2>&1 &
-          for i in $(seq 1 30); do
-            sleep 2
-            [ $i = 2 ] && find "$OWN/Application Support/com.soundlounge.soundlounge" -type f | head -20 > before.txt
-            kill -0 $! 2>/dev/null || break
+          OWN=~/Library/Containers/com.soundlounge.soundlounge/Data
+          # Three times, because closing is a matter of moments.
+          for round in 1 2 3; do
+            "/Applications/PhonL.app/Contents/MacOS/"* > uninstall.txt 2>&1 &
+            APP=$!; sleep 4
+            find "$OWN/Library/Application Support/com.soundlounge.soundlounge" -type f > before.txt
+            for i in $(seq 1 30); do sleep 1; kill -0 $APP 2>/dev/null || break; done
+            screencapture -x uninstall.png
+            find "$OWN" -type f > left.txt
+            echo "== $round, there before: $(grep -c . before.txt)"; grep CHECK uninstall.txt; echo "left: $(grep -c . left.txt)"; head -20 left.txt
+            if kill -0 $APP 2>/dev/null; then echo 'It is still open'; exit 1; fi
+            grep -q library before.txt
+            grep -q 'CHECK closed properly' uninstall.txt
+            if [ -s left.txt ]; then exit 1; fi
           done
-          screencapture -x uninstall.png
-          cat uninstall.txt before.txt
-          if kill -0 $! 2>/dev/null; then echo 'It is still open'; exit 1; fi
-          grep -q 'CHECK pressing Uninstall$' uninstall.txt
-          grep -q library before.txt
-          echo 'Files left:'; find ~/Library/Containers/com.soundlounge.soundlounge/Data -type f | tee left.txt
-          if [ -s left.txt ]; then exit 1; fi
+          if ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i phonl; then exit 1; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

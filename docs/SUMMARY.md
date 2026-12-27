@@ -17,6 +17,9 @@ Last updated: 27 Dec 2026. Version 2.7.3.
   `player_check.dart` go the whole way against it, from the sign-in in the browser to the finished mixtape. It found two faults, both fixed:
   the app went on asking when its longer allowance was used up, and offered shared playlists that Spotify does not open for the user.
 
+- **Closing on a Mac**: a second request to close, such as when the menu bar icon goes, ended the app while it was still writing. Now it is
+  asked only once (`AppDelegate.swift`), and uninstalling clears everything before it asks at all.
+
 ## New in 2.7.2
 - **Typing on Google's page inside the app** (Android, YouTube sign-in): Android gives the app each key before the page, so Backspace went back
   and ended the sign-in, and Space played. While that page is open, all keys but Escape are now the page's (`DevicePage.isWebPage`).

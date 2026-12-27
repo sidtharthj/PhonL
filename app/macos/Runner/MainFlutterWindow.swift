@@ -11,6 +11,9 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
   private static let short: CGFloat = 250
   private static let long: CGFloat = 336
 
+  /// Closed, not merely hidden.
+  private(set) static var isGone = false
+
   override func awakeFromNib() {
     let controller = FlutterViewController()
     controller.backgroundColor = .clear
@@ -28,6 +31,10 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     delegate = self
     setContentSize(startSize())
     center()
+
+    NotificationCenter.default.addObserver(
+      forName: NSWindow.willCloseNotification, object: self, queue: nil
+    ) { _ in Self.isGone = true }
 
     // The Dart side makes it visible once it is dressed and in its place. If that never happens, a
     // window in the wrong place still beats none.

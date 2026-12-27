@@ -120,8 +120,8 @@ class App {
   /// Null where the app cannot take itself off the device, as in most tests.
   final Remover? remover;
 
-  /// The app is closing for good. See [Remover.afterwards].
-  bool removing = false;
+  /// Writes everything down and lets go of it. Whoever puts the parts together says how.
+  Future<void> Function() close = () async {};
 
   /// Where the user's own playlists can be read from. Empty when this build has no keys for it.
   final List<ListAccount> accounts;

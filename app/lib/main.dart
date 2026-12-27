@@ -113,7 +113,11 @@ class _RootState extends State<Root> {
   /// Writes everything down before the window closes. Trouble while doing so must not keep it open.
   Future<AppExitResponse> _onExit() async {
     final app = _app;
-    if (app == null) return AppExitResponse.exit;
+    if (app != null) await _close(app);
+    return AppExitResponse.exit;
+  }
+
+  Future<void> _close(App app) async {
     try {
       // Before the library is closed: this may still bring something in.
       if (app.sync case final GoogleSync s) await s.finish(const Duration(seconds: 3));
@@ -126,8 +130,6 @@ class _RootState extends State<Root> {
     } catch (e) {
       debugPrint('Closing did not finish cleanly: $e');
     }
-    if (app.removing) await app.remover?.afterwards().timeout(const Duration(seconds: 5), onTimeout: () {});
-    return AppExitResponse.exit;
   }
 
   @override
@@ -140,6 +142,7 @@ class _RootState extends State<Root> {
   Future<void> _start() async {
     try {
       final app = await widget.start();
+      app.close = () => _close(app);
       attachDesktop(app);
       if (!mounted) return;
       _watch = UpdateWatch(app);
