@@ -62,6 +62,25 @@ jobs:
           if grep 'CHECK FAILED' update.txt; then exit 1; fi
           ls -d /Volumes/*/*.app | grep -E '/(SoundLounge|PhonL).app'
           if pgrep -fl 'PhonL.app/Contents/MacOS'; then echo 'It is still open'; exit 1; fi
+      - run: flutter build macos --release --no-pub -t tool/uninstall_check.dart
+      - name: Uninstall it
+        run: |
+          rm -rf /Applications/PhonL.app && cp -R build/macos/Build/Products/Release/PhonL.app /Applications/
+          OWN=~/Library/Containers/com.soundlounge.soundlounge/Data/Library
+          "/Applications/PhonL.app/Contents/MacOS/"* > uninstall.txt 2>&1 &
+          for i in $(seq 1 30); do
+            sleep 2
+            [ $i = 2 ] && find "$OWN/Application Support/com.soundlounge.soundlounge" -type f | head -20 > before.txt
+            kill -0 $! 2>/dev/null || break
+          done
+          screencapture -x uninstall.png
+          cat uninstall.txt before.txt
+          if kill -0 $! 2>/dev/null; then echo 'It is still open'; exit 1; fi
+          grep -q 'CHECK pressing Uninstall$' uninstall.txt
+          grep -q library before.txt
+          ls -d /Applications/PhonL.app ~/.Trash/PhonL*.app || true
+          echo 'Files left:'; find "$OWN" ~/Library/Containers/com.soundlounge.soundlounge/Data/tmp -type f | tee left.txt
+          if [ -e "$OWN/Application Support/com.soundlounge.soundlounge/library" ]; then echo 'The library is still there'; exit 1; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -71,6 +90,9 @@ jobs:
             app/music.txt
             app/update.png
             app/update.txt
+            app/uninstall.png
+            app/uninstall.txt
+            app/left.txt
           if-no-files-found: ignore
   build:
     runs-on: macos-latest

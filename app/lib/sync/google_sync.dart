@@ -240,6 +240,7 @@ class GoogleSync implements Sync {
           await cloud.delete(f);
         }
       }
+      await cloud.binFolder();
       await signOut();
     } finally {
       _deleting = false;

@@ -39,6 +39,10 @@ abstract interface class CloudFolder {
   /// Replaces [over], or makes a new one.
   Future<CloudFile> write(String name, List<int> bytes, {CloudFile? over});
   Future<void> delete(CloudFile file);
+
+  /// Puts the folder in the user's bin, from where they can take it back. They may have put something of theirs in it,
+  /// which the app cannot see.
+  Future<void> binFolder();
   void close();
 }
 
@@ -199,6 +203,17 @@ class GoogleDrive implements CloudFolder {
       await _ask('DELETE', _api('files/${Uri.encodeComponent(file.id)}', const {}));
     } on AppFailure catch (e) {
       if (e.cause != 404) rethrow; // gone is gone
+    }
+  }
+
+  @override
+  Future<void> binFolder() async {
+    final found = await _json('GET', _api('files', {'q': "$_ours = '$_folder'", 'spaces': 'drive', 'pageSize': '100', 'fields': 'files(id)'}));
+    for (final f in objectsIn(found['files'])) {
+      if (f['id'] case final String id) {
+        await _json('PATCH', _api('files/${Uri.encodeComponent(id)}', const {'fields': 'id'}),
+            type: 'application/json; charset=UTF-8', body: utf8.encode(jsonEncode({'trashed': true})));
+      }
     }
   }
 

@@ -32,7 +32,7 @@ They see what any website sees, such as your internet address.
 
 - Stop the sync, or delete its copy at Google, under **Settings > Google sync**.
 - Remove PhonL's access at [myaccount.google.com/connections](https://myaccount.google.com/connections).
-- Removing the app's data, or the app and its data folder, removes what is on the device.
+- **Settings > Uninstall PhonL** removes the app, everything it keeps on the device and, unless you choose otherwise, its copy at Google.
 
 Questions: open an [issue](https://github.com/sidtharthj/PhonL/issues). More about how the data is protected is in
 [Security](../SECURITY.md).

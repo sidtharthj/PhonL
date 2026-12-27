@@ -22,6 +22,7 @@ import 'screens/settings.dart' show appVersion;
 import 'screens/system.dart';
 import 'screens/update.dart';
 import 'update/installers.dart';
+import 'update/uninstall.dart';
 import 'update/updater.dart';
 import 'source/youtube_source.dart';
 import 'sync/google_sync.dart';
@@ -83,6 +84,7 @@ Future<App> _composeWith(JustAudioEngine engine) async {
     art: ArtStore(),
     youtube: youtube,
     updates: _updater(),
+    remover: kReleaseMode ? systemRemover() : null,
     accounts: listAccounts(),
     sync: sync,
   );
@@ -124,6 +126,7 @@ class _RootState extends State<Root> {
     } catch (e) {
       debugPrint('Closing did not finish cleanly: $e');
     }
+    if (app.removing) await app.remover?.afterwards().timeout(const Duration(seconds: 5), onTimeout: () {});
     return AppExitResponse.exit;
   }
 

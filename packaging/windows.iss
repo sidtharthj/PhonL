@@ -50,7 +50,8 @@ Filename: "{app}\phonl.exe"; Description: "Open PhonL"; Flags: nowait postinstal
 ; The app started this to update itself, see app/lib/update/installers.dart.
 Filename: "{app}\phonl.exe"; Flags: nowait; Check: IsUpdate
 
-; The library in %APPDATA%\PhonL (likes, mixtapes, own files) is kept on uninstall.
+; Uninstalling from Windows' settings keeps the library in %APPDATA%\PhonL. From within the app, everything goes: it
+; starts the uninstaller with /ALL=1, see app/lib/update/uninstall.dart.
 
 [Code]
 const
@@ -80,6 +81,52 @@ end;
 function InOwnFolder: Boolean;
 begin
   Result := CompareText(ExpandConstant('{app}'), ExpandConstant('{localappdata}\Programs\PhonL')) = 0;
+end;
+
+function RemovesAll: Boolean;
+begin
+  Result := ExpandConstant('{param:ALL|0}') = '1';
+end;
+
+// As InitializeSetup.
+function InitializeUninstall: Boolean;
+var
+  Waited: Integer;
+begin
+  Waited := 0;
+  while RemovesAll and CheckForMutexes(Running) and (Waited < 20000) do
+  begin
+    Sleep(200);
+    Waited := Waited + 200;
+  end;
+  Result := True;
+end;
+
+// The browser inside the app lets go of its files a moment after the app has closed.
+procedure RemoveFolder(Folder: String);
+var
+  Tries: Integer;
+begin
+  Tries := 0;
+  while DirExists(Folder) and not DelTree(Folder, True, True, True) and (Tries < 40) do
+  begin
+    Sleep(250);
+    Tries := Tries + 1;
+  end;
+end;
+
+procedure CurUninstallStepChanged(Step: TUninstallStep);
+begin
+  if (Step <> usPostUninstall) or not RemovesAll then
+    Exit;
+  if InOwnFolder then
+    RemoveFolder(ExpandConstant('{app}'));
+  RemoveFolder(ExpandConstant('{userappdata}\PhonL'));
+  RemoveFolder(ExpandConstant('{localappdata}\PhonL'));
+  // What the app left behind when it was still called SoundLounge.
+  RemoveFolder(ExpandConstant('{userappdata}\SoundLounge'));
+  RemoveFolder(ExpandConstant('{localappdata}\SoundLounge'));
+  DelTree(ExpandConstant('{localappdata}\CrashDumps\phonl.exe.*.dmp'), False, True, False);
 end;
 
 // SoundLounge had a folder, a name and shortcuts of its own, so its own uninstaller takes them away. That keeps the

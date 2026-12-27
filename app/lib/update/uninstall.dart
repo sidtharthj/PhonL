@@ -1,0 +1,115 @@
+/// Takes the app off the device, with everything it has kept there.
+library;
+
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import '../data/app_folder.dart';
+import '../desktop/desktop_window.dart' show desktopHousing;
+
+abstract interface class Remover {
+  /// What the user will see of it, as a sentence.
+  String get how;
+
+  /// Whether the app has to forget YouTube's pages itself, because nobody else takes them away.
+  bool get forgetsPages;
+
+  /// Hands over to the system. On a computer the app closes for it.
+  Future<void> remove();
+
+  /// Called after [remove], when the library is closed and nothing writes any more.
+  Future<void> afterwards();
+}
+
+/// Null where the app was not installed, such as a copy started from some folder.
+Remover? systemRemover() {
+  if (Platform.isAndroid) return const AndroidRemover();
+  if (Platform.isMacOS) return const MacRemover();
+  if (!Platform.isWindows) return null;
+  final uninstaller = File(p.join(p.dirname(Platform.resolvedExecutable), 'unins000.exe'));
+  return uninstaller.existsSync() ? WindowsRemover(uninstaller) : null;
+}
+
+const _channel = MethodChannel('phonl/remove');
+
+/// The uninstaller waits until the app has closed. With ALL it takes the data as well; see packaging/windows.iss.
+class WindowsRemover implements Remover {
+  const WindowsRemover(this.uninstaller);
+  final File uninstaller;
+  @override
+  String get how => 'PhonL closes and is gone a few seconds later.';
+  @override
+  bool get forgetsPages => false;
+  @override
+  Future<void> remove() async {
+    await Process.start(uninstaller.path, const ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/ALL=1'],
+        mode: ProcessStartMode.detached);
+    desktopHousing?.quit();
+  }
+
+  @override
+  Future<void> afterwards() async {}
+}
+
+/// Android asks the user, and takes the app's own storage away with it.
+class AndroidRemover implements Remover {
+  const AndroidRemover();
+  @override
+  String get how => 'Your phone asks once more.';
+  @override
+  bool get forgetsPages => false;
+  @override
+  Future<void> remove() => _channel.invokeMethod<void>('remove');
+  @override
+  Future<void> afterwards() async {}
+}
+
+/// The app is shut in, for safety. It can empty its own folders, but whether it may put itself in the Trash is up to
+/// the Mac. Otherwise Finder shows the app, and the user drags it there.
+class MacRemover implements Remover {
+  const MacRemover();
+  @override
+  String get how => 'PhonL closes. If Finder opens and shows PhonL, drag it to the Trash.';
+  @override
+  bool get forgetsPages => true;
+  @override
+  Future<void> remove() async {
+    await _channel.invokeMethod<void>('remove');
+    desktopHousing?.quit();
+  }
+
+  @override
+  Future<void> afterwards() async => emptyMacFolders(await appFolder(), await getApplicationCacheDirectory());
+}
+
+/// [support] and [caches] are the app's own. When they lie in the app's container, so is all of its Library folder, and
+/// what the system has put there for the app goes too. Outside, that folder is the user's.
+Future<void> emptyMacFolders(Directory support, Directory caches) async {
+  final library = support.parent.parent.path;
+  final contained = p.split(library).contains('Containers');
+  for (final path in [
+    support.path,
+    caches.path,
+    if (contained)
+      for (final name in const ['Caches', 'WebKit', 'HTTPStorages', 'Cookies', 'Preferences', 'Saved Application State'])
+        p.join(library, name),
+  ]) {
+    // A link would lead to a folder of the user's.
+    if (await FileSystemEntity.type(path, followLinks: false) != FileSystemEntityType.directory) continue;
+    try {
+      await for (final one in Directory(path).list(followLinks: false)) {
+        try {
+          await one.delete(recursive: true);
+        } on FileSystemException {
+          // Still in use. The rest can go all the same.
+        }
+      }
+      await Directory(path).delete();
+    } on FileSystemException {
+      // The system keeps some of its folders, empty.
+    }
+  }
+}

@@ -7,6 +7,10 @@ Last updated: 27 Dec 2026. Version 2.7.3.
 - Product idea and rules: `docs/PRODUCT.md`. Design: `docs/DESIGN.md`.
 
 ## New in 2.7.3
+- **Uninstall PhonL**, at the bottom of Settings (`lib/update/uninstall.dart`, `lib/screens/uninstall.dart`): the app, its data folders and
+  sign-ins, and the copy in Google Drive unless the user keeps it. The files there are deleted, the folder goes to Drive's bin, because
+  the user may have put something in it. Windows: the uninstaller with `/ALL=1`; without it, from Windows' settings, the library stays.
+  Android: the system asks and does the rest. Mac: the app empties its own folders, then puts itself in the Trash or lets Finder show it.
 - Builds have a Spotify key, so the import of Spotify playlists is there for the first time: Mixtapes, Bring in a playlist.
 - **A Spotify of our own** (`app/test/bring/fake_spotify.dart`): a small web server as strict as Spotify's guide of December 2026. The tests and
   `player_check.dart` go the whole way against it, from the sign-in in the browser to the finished mixtape. It found two faults, both fixed:
@@ -139,7 +143,7 @@ Last updated: 27 Dec 2026. Version 2.7.3.
 - The web version waits, as decided in December 2026.
 
 ## Checked
-- 2.7.3: 789 automated tests pass. From a pretend Spotify to a mixtape with a song found on YouTube: the real app on Windows, on a Mac and on
+- 2.7.3: 798 automated tests pass. From a pretend Spotify to a mixtape with a song found on YouTube: the real app on Windows, on a Mac and on
   an Android emulator at GitHub, there with the way back from the browser through the system.
 - 2.7.2: the owner's phone and PC are in sync over the real Google (27 December).
 - 2.7.2: 781 automated tests pass, analyzer clean. Windows, the real app: all kinds of files, a mixtape, sync over a pretend Google, a YouTube song.

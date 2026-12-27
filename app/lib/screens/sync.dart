@@ -104,7 +104,7 @@ class _SyncScreenState extends State<SyncScreen> {
         'Delete it at Google')) {
       return;
     }
-    await _app.attempt(_sync.deleteCopies, done: 'PhonL\'s files are gone. Its empty folder in your Drive is yours to delete.');
+    await _app.attempt(_sync.deleteCopies, done: 'PhonL\'s copy is gone, and its folder is in your Drive\'s bin.');
   }
 
   @override

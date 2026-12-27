@@ -15,6 +15,7 @@ import '../device/wheel_math.dart';
 import '../stereo/stereo_scope.dart';
 import 'app.dart';
 import 'sync.dart';
+import 'uninstall.dart';
 import 'update.dart';
 
 const appVersion = '2.7.3';
@@ -51,6 +52,8 @@ class SettingsScreen extends StatelessWidget {
         WheelRow('Backup', chevron: true, onSelect: () => open('Backup', const BackupScreen())),
         WheelRow('Controls', chevron: true, onSelect: () => open('Controls', const ControlsScreen())),
         WheelRow('About', chevron: true, onSelect: () => open('About', const AboutScreen())),
+        if (app.remover != null)
+          WheelRow('Uninstall PhonL', chevron: true, onSelect: () => open('Uninstall', const UninstallScreen())),
       ]),
     );
   }

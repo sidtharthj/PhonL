@@ -37,8 +37,27 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     }
 
     RegisterGeneratedPlugins(registry: controller)
+    listenForRemoval(controller)
 
     super.awakeFromNib()
+  }
+
+  /// See lib/update/uninstall.dart. Answers whether the app is in the Trash.
+  private func listenForRemoval(_ controller: FlutterViewController) {
+    FlutterMethodChannel(name: "phonl/remove", binaryMessenger: controller.engine.binaryMessenger)
+      .setMethodCallHandler { call, result in
+        guard call.method == "remove" else { return result(FlutterMethodNotImplemented) }
+        if let id = Bundle.main.bundleIdentifier {
+          UserDefaults.standard.removePersistentDomain(forName: id)
+        }
+        let app = Bundle.main.bundleURL
+        NSWorkspace.shared.recycle([app]) { _, error in
+          DispatchQueue.main.async {
+            if error != nil { NSWorkspace.shared.activateFileViewerSelecting([app]) }
+            result(error == nil)
+          }
+        }
+      }
   }
 
   /// Within a quarter of the screen: half its height and half its width.

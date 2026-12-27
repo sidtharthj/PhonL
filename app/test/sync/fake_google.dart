@@ -159,6 +159,14 @@ class FakeGoogle {
       files.add(f);
       return _json(f.about);
     }
+    if (path.startsWith('/drive/v3/files/folder-') && r.method == 'PATCH') {
+      final d = (folders[who] ?? const []).where((d) => path.endsWith('/${d.id}')).firstOrNull;
+      if (d == null) return failure(404, 'notFound');
+      if (utf8.decode(r.bodyBytes) != '{"trashed":true}') return failure(400, 'badRequest');
+      d.trashed = true;
+      files.where((f) => f.parent == d.id).forEach((f) => f.trashed = true);
+      return _json({'id': d.id});
+    }
     final id = path.split('/').last, f = files.where((f) => f.id == id).firstOrNull;
     if (f == null) return failure(404, 'notFound');
     switch (r.method) {

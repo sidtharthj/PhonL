@@ -11,6 +11,7 @@ import 'package:phonl/device/dithered_art.dart';
 import 'package:phonl/device/feedback.dart';
 import 'package:phonl/screens/app.dart';
 import 'package:phonl/sync/google_sync.dart';
+import 'package:phonl/update/uninstall.dart';
 import 'package:phonl/update/updater.dart';
 import 'package:phonl/youtube/youtube_stage.dart';
 
@@ -272,10 +273,11 @@ class FakeSystem implements SystemPort {
 }
 
 class Rig {
-  Rig({this.youtube, this.feedback, this.updates, this.accounts = const [], this.sync});
+  Rig({this.youtube, this.feedback, this.updates, this.remover, this.accounts = const [], this.sync});
   final Sync? sync;
   final List<ListAccount> accounts;
   final Updater? updates;
+  final Remover? remover;
   final WheelFeedback? feedback;
   final YouTubeStage? youtube;
   final library = FakeLibrary(), music = FakeMusic(), player = FakePlayer(), system = FakeSystem();
@@ -288,6 +290,7 @@ class Rig {
     feedback: feedback ?? NoFeedback(),
     youtube: youtube,
     updates: updates,
+    remover: remover,
     accounts: accounts,
     sync: sync,
   );

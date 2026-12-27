@@ -18,6 +18,7 @@ import '../device/dithered_art.dart';
 import '../device/feedback.dart';
 import '../device/wheel_input.dart';
 import '../sync/google_sync.dart';
+import '../update/uninstall.dart';
 import '../update/updater.dart';
 import '../youtube/stage_layout.dart' show stageShowing;
 import '../youtube/youtube_stage.dart';
@@ -86,6 +87,7 @@ class App {
     required this.art,
     this.youtube,
     this.updates,
+    this.remover,
     this.accounts = const [],
     this.sync,
     WheelFeedback? feedback,
@@ -114,6 +116,12 @@ class App {
 
   /// Null where the app cannot update itself, as in most tests.
   final Updater? updates;
+
+  /// Null where the app cannot take itself off the device, as in most tests.
+  final Remover? remover;
+
+  /// The app is closing for good. See [Remover.afterwards].
+  bool removing = false;
 
   /// Where the user's own playlists can be read from. Empty when this build has no keys for it.
   final List<ListAccount> accounts;

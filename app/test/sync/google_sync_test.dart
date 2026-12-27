@@ -418,6 +418,7 @@ void main() {
     await pc.signIn();
     await pc.sync.deleteCopies();
     expect([google.files.length, pc.liked, pc.sync.state.value.on], [0, [1], false]);
+    expect(google.folders['mina']!.map((d) => d.trashed), [true]);
   });
 
   test('refusing or cancelling changes nothing', () async {

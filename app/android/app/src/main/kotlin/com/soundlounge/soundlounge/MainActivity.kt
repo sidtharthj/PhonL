@@ -2,6 +2,7 @@ package com.soundlounge.soundlounge
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import androidx.core.content.FileProvider
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -11,6 +12,15 @@ import java.io.File
 class MainActivity : AudioServiceActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "phonl/remove").setMethodCallHandler { call, result ->
+            if (call.method != "remove") return@setMethodCallHandler result.notImplemented()
+            try {
+                startActivity(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", packageName, null)))
+                result.success(null)
+            } catch (e: ActivityNotFoundException) {
+                result.error("none", "nothing removes apps here", null)
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "phonl/update").setMethodCallHandler { call, result ->
             if (call.method != "install") return@setMethodCallHandler result.notImplemented()
             try {
