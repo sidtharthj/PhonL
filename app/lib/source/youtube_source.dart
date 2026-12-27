@@ -9,6 +9,7 @@ import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 import '../core/contracts.dart';
 import '../core/models.dart';
 import '../data/codec.dart';
+import 'playlist_page.dart';
 import 'source_http.dart';
 
 /// YouTube's own pages, over a safe connection.
@@ -57,15 +58,7 @@ class YouTubeSource implements MusicSource {
       }
     }
     if (list != null && PlaylistId.validatePlaylistId(list)) {
-      return _run((yt) async {
-        final page = await yt.playlists.get(list);
-        final tracks = _tracks(await yt.playlists.getVideos(list).take(_maxPlaylist).toList()).toList();
-        if (tracks.isEmpty) {
-          throw const AppFailure(FailureKind.unavailable, 'Nothing on that YouTube playlist can be played.');
-        }
-        final title = page.title.isEmpty ? 'YouTube playlist' : page.title, more = (page.videoCount ?? 0) > _maxPlaylist;
-        return (title: more ? '$title, the first $_maxPlaylist' : title, tracks: tracks);
-      });
+      return _playlist(list);
     }
     if (video == null || !VideoId.validateVideoId(video)) {
       throw const AppFailure(FailureKind.badLink, 'That is not a link to a YouTube song or playlist.');
@@ -77,6 +70,58 @@ class YouTubeSource implements MusicSource {
       }
       return (title: tracks.first.title, tracks: tracks);
     });
+  }
+
+  Future<({String title, List<Track> tracks})> _playlist(String list) async {
+    // Everybody gets another mix.
+    if (list.startsWith('RD')) {
+      throw const AppFailure(FailureKind.badLink, 'YouTube makes up its mixes for each person, so a link does not open them. Save the mix as a playlist there first.');
+    }
+    final guard = YouTubeGuard(_client), web = YoutubeHttpClient(guard);
+    try {
+      return await () async {
+        final address = Uri.https('www.youtube.com', '/playlist', {'list': list, 'hl': 'en', 'persist_hl': '1'});
+        final first = readPlaylistPage(await web.getString(address));
+        if (first == null) throw const AppFailure(FailureKind.unknown, 'YouTube answered in a way this app does not understand.');
+        if (first.refused) {
+          throw const AppFailure(
+              FailureKind.unavailable, 'YouTube does not show that playlist. If it is private, set it to Unlisted there and try again.');
+        }
+        final tracks = <Track>{}, seen = <String>{};
+        var more = false;
+        for (PlaylistPart? part = first; part != null;) {
+          final before = seen.length;
+          for (final v in part.videos) {
+            if (!seen.add(v.id) || v.duration == null || !isYouTubeId(v.id)) continue;
+            tracks.add(Track(
+              id: 'youtube:${v.id}',
+              title: _text(v.title, 'Untitled'),
+              artist: _artist(v.channel),
+              duration: v.duration!,
+              artUrl: youTubeCover(v.id),
+              link: youTubePage(v.id),
+            ));
+          }
+          final next = part.next;
+          more = next != null && tracks.length >= _maxPlaylist;
+          // Without anything new it would go round in circles.
+          part = next == null || more || seen.length == before ? null : readPlaylistPart(await web.sendContinuation('browse', next));
+        }
+        if (tracks.isEmpty) {
+          throw const AppFailure(FailureKind.unavailable, 'Nothing on that YouTube playlist can be played.');
+        }
+        final title = _text(first.title ?? '', 'YouTube playlist');
+        return (
+          title: more ? '$title, the first $_maxPlaylist' : title,
+          tracks: tracks.take(_maxPlaylist).toList(),
+        );
+      }()
+          .timeout(_timeout);
+    } catch (e) {
+      throw guard.refusal ?? _failureFor(e);
+    } finally {
+      web.close();
+    }
   }
 
   /// YouTube describes a video to any page that wants to embed it, which is all this asks for. The answer has no length.

@@ -313,7 +313,7 @@ class SpotifyLists implements ListAccount {
     }
     if (r.statusCode == 403 && (said.contains('not registered') || said.contains('developer dashboard'))) {
       return const AppFailure(FailureKind.blocked,
-          'The Spotify app does not know this account, so add it under user management there.', 403);
+          'Spotify lets a small app like PhonL in only for people its maker has added by hand, and this account is not among them.', 403);
     }
     return statusFailure(service, r.statusCode);
   }

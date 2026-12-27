@@ -164,7 +164,7 @@ void wholeWay() {
     spotify.user = 'kim';
     final s = make();
     await s.signIn((_) {});
-    await expectLater(s.lists(), fails(FailureKind.blocked, 'user management'));
+    await expectLater(s.lists(), fails(FailureKind.blocked, 'added by hand'));
     spotify
       ..user = 'mina'
       ..ownerHasPremium = false;

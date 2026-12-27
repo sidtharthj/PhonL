@@ -212,6 +212,107 @@ void main() {
     await expectLater(s.related(const Track(id: 'youtube:nope', title: '', artist: '', duration: Duration.zero)), failsWith(FailureKind.unavailable));
   });
 
+  group('a playlist', () {
+    const list = 'https://www.youtube.com/playlist?list=PLabcdefghijklmnop';
+    String vid(int n) => 'video_${'$n'.padLeft(5, '0')}';
+    // How YouTube describes a song since the end of 2026.
+    Map<String, Object?> now(int n, {String badge = '3:55', String type = 'VIDEO'}) => {
+          'lockupViewModel': {
+            'contentImage': {
+              'thumbnailViewModel': {
+                'overlays': [
+                  {'thumbnailBottomOverlayViewModel': {'badges': [{'thumbnailBadgeViewModel': {'text': badge}}]}},
+                  {'thumbnailHoverOverlayToggleActionsViewModel': {'buttons': []}},
+                ],
+              },
+            },
+            'metadata': {
+              'lockupMetadataViewModel': {
+                'title': {'content': 'Song $n'},
+                'metadata': {
+                  'contentMetadataViewModel': {
+                    'metadataRows': [{'metadataParts': [{'text': {'content': 'Band - Topic'}}]}, {'metadataParts': [{'text': {'content': '7M'}}]}],
+                  },
+                },
+              },
+            },
+            'contentId': vid(n),
+            'contentType': 'LOCKUP_CONTENT_TYPE_$type',
+          },
+        };
+    // And before.
+    Map<String, Object?> before(int n) => {
+          'playlistVideoRenderer': {
+            'videoId': vid(n),
+            'title': {'runs': [{'text': 'Song '}, {'text': '$n'}]},
+            'shortBylineText': {'runs': [{'text': 'Band'}]},
+            'lengthText': {'simpleText': '1:02:03'},
+          },
+        };
+    Map<String, Object?> more(String token) => {
+          'continuationItemViewModel': {
+            'continuationCommand': {'innertubeCommand': {'continuationCommand': {'token': token}}},
+          },
+        };
+    Map<String, Object?> first(List<Object?> rows, {bool old = false}) => {
+          'metadata': {'playlistMetadataRenderer': {'title': 'Road trip'}},
+          'contents': {
+            'twoColumnBrowseResultsRenderer': {
+              'tabs': [
+                {'tabRenderer': {'content': {'sectionListRenderer': {'contents': [
+                  {'itemSectionRenderer': {'contents': old ? [{'playlistVideoListRenderer': {'contents': rows}}] : rows}},
+                  more('recommended'),
+                ]}}}},
+              ],
+            },
+          },
+        };
+    FakeHost host(Map<String, Object?> start, [Map<String, List<Object?>> pages = const {}]) => FakeHost((r) {
+          if (r.url.path == '/playlist') return page('ytInitialData', start);
+          final token = (jsonDecode(r.body) as Map)['continuation'];
+          return json({'onResponseReceivedActions': [{'appendContinuationItemsAction': {'continuationItems': pages[token]!}}]});
+        });
+
+    test('as YouTube describes it now, over several pages', () async {
+      final f = host(first([now(1), now(2, badge: 'LIVE'), now(3, type: 'PLAYLIST'), more('b')]), {
+        'b': [now(4), now(1), more('c')],
+        'c': [now(5, badge: '1:00:01')],
+      });
+      final got = await YouTubeSource(client: f.client).openLink(list);
+      expect((got.title, [for (final t in got.tracks) t.title].join(', ')), ('Road trip', 'Song 1, Song 4, Song 5'));
+      final t = got.tracks.first;
+      expect((t.id, t.artist, t.duration.inSeconds, t.link), ('youtube:${vid(1)}', 'Band', 235, 'https://www.youtube.com/watch?v=${vid(1)}'));
+      expect(got.tracks.last.duration.inSeconds, 3601);
+      expect(f.requests, hasLength(3));
+    });
+
+    test('as it did before, and without going round in circles', () async {
+      final f = host(first([before(1), more('b')], old: true), {'b': [before(1), more('b')]});
+      final got = await YouTubeSource(client: f.client).openLink(list);
+      expect((got.tracks.single.title, got.tracks.single.duration.inSeconds), ('Song 1', 3723));
+      expect(f.requests, hasLength(2));
+    });
+
+    test('a very long one stops at a thousand and says so', () async {
+      List<Object?> hundred(int from) => [for (var i = 0; i < 100; i++) now(from + i), more('$from')];
+      final f = host(first(hundred(0)), {for (var i = 0; i < 20; i++) '${i * 100}': hundred(i * 100 + 100)});
+      final got = await YouTubeSource(client: f.client).openLink(list);
+      expect((got.title, got.tracks.length, f.requests.length), ('Road trip, the first 1000', 1000, 10));
+    });
+
+    test('what cannot be opened says why', () async {
+      Future<void> says(FakeHost f, String words, [String link = list]) => expectLater(
+          YouTubeSource(client: f.client).openLink(link), throwsA(isA<AppFailure>().having((e) => e.message, 'message', contains(words))));
+      await says(host({'alerts': [{'alertRenderer': {'type': 'ERROR'}}]}), 'set it to Unlisted');
+      await says(host(first([now(1, badge: 'LIVE')])), 'Nothing on that');
+      await says(FakeHost((_) => http.Response('<html></html>', 200)), 'does not understand');
+      await says(FakeHost((_) => http.Response('', 429)), '');
+      final mix = host(const {});
+      await says(mix, 'mixes', 'https://www.youtube.com/playlist?list=RDabcdefghijk');
+      expect(mix.requests, isEmpty);
+    });
+  });
+
   test('offline and unreadable pages', () async {
     final offline = FakeHost((_) => throw const SocketException('no route'));
     await expectLater(YouTubeSource(client: offline.client).search('x'), failsWith(FailureKind.offline));

@@ -1,10 +1,19 @@
 # PhonL: summary
-Last updated: 27 Dec 2026. Version 2.7.4.
+Last updated: 27 Dec 2026. Version 2.7.5.
 
 ## Where things are
 - The app is in `app/`. The app was called SoundLounge up to version 2.4. Version 1.x was another program, which stays in the git history up to `3ab709c`.
 - Installers land in `packaging/out/` (not in git). The Mac app is built by GitHub: `.github/workflows/mac.yml`.
 - Product idea and rules: `docs/PRODUCT.md`. Design: `docs/DESIGN.md`.
+
+## New in 2.7.5
+- **YouTube playlists open by their link again.** YouTube describes the songs on a playlist's page in a new way (`lockupViewModel`), which
+  `youtube_explode_dart` 3.1.0 does not know, so every playlist looked empty. The app now reads these pages itself, the old way and the new
+  (`lib/source/playlist_page.dart`). A private playlist and a mix say what to do. `tool/playlist_check.dart` tries real ones.
+- The address of a song that plays from a playlist brings in the whole playlist.
+- **Spotify for other people.** A key of the Personal tier lets in its owner's account and five more. The Business tier, which has no such limit,
+  is for registered businesses only (December 2026). So an account that is not let in is shown the way without signing in, by a CSV file.
+  Letting every user enter a key of their own was turned down: Spotify's policy allows one key per app.
 
 ## New in 2.7.4
 - **The right recording** (`match.dart`, `finder.dart`): the first real import from Spotify brought covers, because a cover that names the
@@ -157,6 +166,8 @@ Last updated: 27 Dec 2026. Version 2.7.4.
 - The web version waits, as decided in December 2026.
 
 ## Checked
+- 2.7.5: 817 automated tests pass. Real playlists open by their link: one of 182 songs, one from YouTube Music, an album, a short one, and
+  one that does not exist (`tool/playlist_check.dart`).
 - 2.7.4: 812 automated tests pass, some with what YouTube really answered. Ten songs looked for on the real YouTube (`tool/match_check.dart`):
   all ten are the original, five of them by their number; one was rightly left to be checked, as the list named the band differently.
   Twelve uploads by labels, half of them Japanese, all play in the real app on Windows (`tool/youtube_check.dart`, mode `labels`). On GitHub's

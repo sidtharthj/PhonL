@@ -363,6 +363,15 @@ void main() {
     expect(row(t, 'Save as a mixtape').detail, '3');
   });
 
+  test('the address of a song that plays from a playlist opens the playlist', () {
+    const whole = 'https://www.youtube.com/playlist?list=PLabcdefghijklmnop';
+    expect(wholeList('https://www.youtube.com/watch?v=abcdefghijk&list=PLabcdefghijklmnop&index=3'), whole);
+    expect(wholeList('youtu.be/abcdefghijk?list=PLabcdefghijklmnop'), whole);
+    for (final same in [whole, 'https://youtu.be/abcdefghijk', 'https://www.youtube.com/watch?v=abcdefghijk&list=RDabcdefghijk']) {
+      expect(wholeList(same), same);
+    }
+  });
+
   testWidgets('something else that was kept is forgotten', (t) async {
     final r = Rig();
     r.library.bringing = {'songs': 'none'};
@@ -392,6 +401,11 @@ void main() {
     a.asked!.complete(true);
     await settle(t);
     expect(find.text('Enough for today.'), findsOneWidget);
+    // Spotify lets only a few accounts in, so there is a way without.
+    await choose(t, r, 'Without signing in');
+    expect(find.textContaining('saves your playlists as a CSV file'), findsOneWidget);
+    r.app.input.menu();
+    await settle(t);
     a.failure = null;
     await choose(t, r, 'Try again');
     expect(labels(t), contains('Road trip'));

@@ -375,7 +375,7 @@ void main() {
       for (final (answer, kind, words) in [
         (no(403, 'Forbidden'), FailureKind.blocked, null),
         (no(403, 'Premium required'), FailureKind.blocked, contains('Premium')),
-        (http.Response('User not registered in the Developer Dashboard', 403), FailureKind.blocked, contains('user management')),
+        (http.Response('User not registered in the Developer Dashboard', 403), FailureKind.blocked, contains('added by hand')),
         (no(404, 'Not found'), FailureKind.unavailable, null),
         (no(500, 'Oops'), FailureKind.unavailable, null),
         (redirect('https://evil.example/'), FailureKind.unavailable, null),

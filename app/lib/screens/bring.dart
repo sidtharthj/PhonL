@@ -33,6 +33,13 @@ void bringIn(App app, WantedList list) {
   app.nav.push<void>('Bringing in', (_) => const FinderScreen(), name: 'finder');
 }
 
+/// The link to the playlist a song was opened from. People copy the address while a song of it plays.
+String wholeList(String link) {
+  final uri = parseLink(link), list = uri?.queryParameters['list'];
+  if (list == null || list.startsWith('RD') || uri!.pathSegments.firstOrNull == 'playlist') return link;
+  return '${Uri.https('www.youtube.com', '/playlist', {'list': list})}';
+}
+
 class BringScreen extends StatefulWidget {
   const BringScreen({super.key});
   @override
@@ -63,7 +70,7 @@ class _BringScreenState extends State<BringScreen> {
     app.nav.push<void>(
         'From link',
         (_) => LoadedTracks(
-              load: () => app.music.openLink(link),
+              load: () => app.music.openLink(wholeList(link)),
               waiting: 'Opening the playlist on YouTube.',
               empty: 'There are no songs behind that link.',
             ));
@@ -152,8 +159,9 @@ class FileHelpScreen extends StatelessWidget {
       header: Padding(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          part('Spotify, now', 'A site such as tunemymusic.com or exportify.net saves your playlists as a CSV file. You sign in to Spotify there, so it is up to you whether you trust the site.'),
+          part('Spotify, in a few days', 'On your account page at spotify.com, under Privacy, ask for your account data. It comes as a zip file.'),
           part('YouTube', 'Go to takeout.google.com and choose only YouTube, and there only playlists. Google sends you a zip file, usually within minutes.'),
-          part('Spotify', 'On your account page at spotify.com, under Privacy, ask for your account data. The zip file can take a few days.'),
           part('Anything else', 'A CSV file with a column for the title and one for the artist, an M3U list, or a text file with one song on each line.'),
           part('Then', 'Choose the file here just as it is. It is read on this device and sent nowhere.'),
         ]),
@@ -316,7 +324,14 @@ class _AccountListsScreenState extends State<AccountListsScreen> {
         key: const ValueKey('error'),
         error: e,
         retry: _account.signedIn ? _load : _signIn,
-        more: [if (_account.signedIn) WheelRow('Sign out', onSelect: _signOut)],
+        more: [
+          if (_account.service == 'Spotify')
+            WheelRow('Without signing in',
+                sub: 'For any Spotify account',
+                chevron: true,
+                onSelect: () => _app.nav.push<void>('Getting a file', (_) => const FileHelpScreen())),
+          if (_account.signedIn) WheelRow('Sign out', onSelect: _signOut),
+        ],
       );
     }
     if (lists == null) {
