@@ -6,6 +6,12 @@ Last updated: 27 Dec 2026. Version 2.7.2.
 - Installers land in `packaging/out/` (not in git). The Mac app is built by GitHub: `.github/workflows/mac.yml`.
 - Product idea and rules: `docs/PRODUCT.md`. Design: `docs/DESIGN.md`.
 
+## Since 2.7.2, not released
+- **A Spotify of our own** (`app/test/bring/fake_spotify.dart`): a small web server as strict as Spotify's guide of December 2026. The tests and
+  `player_check.dart` go the whole way against it, from the sign-in in the browser to the finished mixtape. It found two faults, both fixed:
+  the app went on asking when its longer allowance was used up, and offered shared playlists that Spotify does not open for the user.
+  Builds have no Spotify key, so nobody sees this part yet. It comes with the next version.
+
 ## New in 2.7.2
 - **Typing on Google's page inside the app** (Android, YouTube sign-in): Android gives the app each key before the page, so Backspace went back
   and ended the sign-in, and Space played. While that page is open, all keys but Escape are now the page's (`DevicePage.isWebPage`).
@@ -133,7 +139,11 @@ Last updated: 27 Dec 2026. Version 2.7.2.
 - The web version waits, as decided in December 2026.
 
 ## Checked
-- 2.7.2: 781 automated tests pass, analyzer clean.
+- After 2.7.2: 789 automated tests pass. From a pretend Spotify to a mixtape with a song found on YouTube: the real app on Windows, on a Mac and on
+  an Android emulator at GitHub, there with the way back from the browser through the system.
+- 2.7.2: 781 automated tests pass, analyzer clean. Windows, the real app: all kinds of files, a mixtape, sync over a pretend Google, a YouTube song.
+  Mac at GitHub: the same, but YouTube's song stays on loading there. Android emulator at GitHub: the same with a YouTube song in all four runs, and
+  on Google's real sign-in page letters can be typed and deleted, and going back asks first. Nobody signed in there.
 - 2.7.1: 779 automated tests pass, analyzer clean. The real Google knows the key and gives out codes for the sync and for YouTube playlists.
 - 2.7.0: 777 automated tests pass, analyzer clean. An independent review of the sync found ten faults, three of which could have lost
   songs: closing during a round, a failed save, and dropping a song that was picked up. All are fixed, each of the three with a test.
@@ -191,7 +201,9 @@ Last updated: 27 Dec 2026. Version 2.7.2.
 
 ## Not checked
 - 2.7.0: running the Windows setup over an older version, and whether a library is kept through Android's update; neither has changed.
-- 2.7.1: a whole sign-in and sync with the real Google. Only the owner can sign in.
+- 2.7.2: a whole sync between two devices with the real Google. Only the owner can sign in.
+- Spotify: the real one. How it answers accounts it does not let in is not in its guide, so those messages are a guess.
+- Why YouTube's song once stayed on loading, and once stopped to load after 3 seconds, on GitHub's Android emulator on 27 December. It played in the runs before.
 - 2.6.0: signing in to Google or Spotify for playlists, and the way back into the Android app from Spotify's page.
 - 2.5.1 on Android: only its signature, version and contents were looked at.
 - 2.3 on the Mac: the full screen's animation, switching during a song, and typing after coming back.
