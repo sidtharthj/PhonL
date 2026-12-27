@@ -74,12 +74,15 @@ jobs:
             find "$OWN/Library/Application Support/com.soundlounge.soundlounge" -type f > before.txt
             for i in $(seq 1 30); do sleep 1; kill -0 $APP 2>/dev/null || break; done
             screencapture -x uninstall.png; sleep 5
+            # Sometimes the system writes the app's preferences once more after it has closed, with nothing in them.
+            KEPT="$OWN/Library/Preferences/com.soundlounge.soundlounge.plist"
+            if [ -f "$KEPT" ] && [ "$(plutil -convert json -o - "$KEPT")" = '{}' ]; then rm "$KEPT"; echo 'An empty preferences file was left'; fi
             find "$OWN" -type f > left.txt
             echo "== $round, there before: $(grep -c . before.txt)"; grep CHECK uninstall.txt; echo "left: $(grep -c . left.txt)"; head -20 left.txt
             if kill -0 $APP 2>/dev/null; then echo 'It is still open'; exit 1; fi
             grep -q library before.txt
             grep -q 'CHECK closed properly' uninstall.txt
-            if [ -s left.txt ]; then plutil -p "$OWN"/Library/Preferences/*.plist || true; exit 1; fi
+            if [ -s left.txt ]; then exit 1; fi
           done
           if ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i phonl; then exit 1; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

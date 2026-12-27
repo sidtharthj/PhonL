@@ -11,7 +11,7 @@ Last updated: 27 Dec 2026. Version 2.7.3.
   sign-ins, and the copy in Google Drive unless the user keeps it. The files there are deleted, the folder goes to Drive's bin, because
   the user may have put something in it. Windows: the uninstaller with `/ALL=1`; without it, from Windows' settings, the library stays.
   Android: the system asks and does the rest. Mac: the app empties its own folders, and Finder shows it for the user to drag to the
-  Trash, because the sandbox does not let it do that itself.
+  Trash, because the sandbox does not let it do that itself. macOS sometimes leaves an empty preferences file behind.
 - Builds have a Spotify key, so the import of Spotify playlists is there for the first time: Mixtapes, Bring in a playlist.
 - **A Spotify of our own** (`app/test/bring/fake_spotify.dart`): a small web server as strict as Spotify's guide of December 2026. The tests and
   `player_check.dart` go the whole way against it, from the sign-in in the browser to the finished mixtape. It found two faults, both fixed:
@@ -147,6 +147,8 @@ Last updated: 27 Dec 2026. Version 2.7.3.
 - The web version waits, as decided in December 2026.
 
 ## Checked
+- 2.7.3, uninstalling: Android's emulator, from Settings until the app is gone. Windows: the real uninstaller under another name, with the app still
+  open, a file in use and started from its own folder. Mac at GitHub: the real app, several times in a row (`tool/uninstall_check.dart`).
 - 2.7.3: 798 automated tests pass. From a pretend Spotify to a mixtape with a song found on YouTube: the real app on Windows, on a Mac and on
   an Android emulator at GitHub, there with the way back from the browser through the system.
 - 2.7.2: the owner's phone and PC are in sync over the real Google (27 December).
@@ -209,8 +211,9 @@ Last updated: 27 Dec 2026. Version 2.7.3.
 - 2.1, Mac, on GitHub's computer: builds for Intel and Apple Silicon, starts without a frame, menu bar and Dock icons show.
 
 ## Not checked
+- 2.7.3: pressing Uninstall in the installed Windows app itself, and the real Google putting the folder in the bin; a pretend Google does.
 - 2.7.0: running the Windows setup over an older version, and whether a library is kept through Android's update; neither has changed.
-- Spotify: the real one. How it answers accounts it does not let in is not in its guide, so those messages are a guess.
+- Spotify: the real one, apart from it knowing the key. How it answers accounts it does not let in is not in its guide, so those messages are a guess.
 - Why YouTube's song once stayed on loading, and once stopped to load after 3 seconds, on GitHub's Android emulator on 27 December. It played in the runs before.
 - 2.6.0: signing in to Google or Spotify for playlists, and the way back into the Android app from Spotify's page.
 - 2.5.1 on Android: only its signature, version and contents were looked at.
