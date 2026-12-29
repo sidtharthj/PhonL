@@ -23,6 +23,7 @@ class Rig {
       focus: focus,
       random: Random(7),
       onDuration: (t, d) => found[t.id] = d,
+      downloaded: (id) => kept[id],
     );
     settle();
   }
@@ -31,6 +32,9 @@ class Rig {
   final engine = FakeEngine();
   final focus = FakeFocus();
   final found = <String, Duration>{};
+
+  /// Downloaded songs and where they are.
+  final kept = <String, String>{};
   late final DevicePlayer player;
 
   PlayerSnapshot get now => player.state.value;
@@ -604,6 +608,46 @@ void main() {
       expect(r.now.failure?.message, contains('moved or deleted'));
     });
 
+  });
+
+  group('a downloaded song', () {
+    Track song() => track('youtube:v');
+
+    check('plays from its file, without YouTube, and takes the sound', (r) {
+      r.kept['youtube:v'] = '/v.m4a';
+      r.go(() => r.player.playAll([song()]));
+      expect((r.engine.heard, r.now.status, r.now.inYouTube), ('/v.m4a', PlayerStatus.playing, false));
+      expect(r.focus.calls, ['activate']);
+      r.focus.send(FocusEvent.lost);
+      r.settle();
+      expect(r.now.status, PlayerStatus.paused);
+    });
+
+    check('that arrives while it plays from YouTube goes on there, and is a file the next time', (r) {
+      r.go(() => r.player.playAll([song()]));
+      expect(r.now.inYouTube, isTrue);
+      r.kept['youtube:v'] = '/v.m4a';
+      r.go(r.player.pause);
+      r.go(r.player.play);
+      expect((r.engine.heard, r.now.inYouTube), ('youtube:v', true));
+      r.go(() => r.player.jumpTo(0));
+      expect((r.engine.heard, r.now.inYouTube), ('/v.m4a', false));
+    });
+
+    check('that was removed plays from YouTube again', (r) {
+      r.kept['youtube:v'] = '/v.m4a';
+      r.go(() => r.player.playAll([song()]));
+      r.kept.clear();
+      r.go(() => r.player.jumpTo(0));
+      expect((r.engine.heard, r.now.inYouTube), ('youtube:v', true));
+    });
+
+    check('that is damaged says so', (r) {
+      r.kept['youtube:v'] = '/v.m4a';
+      r.engine.onLoad = (_) => Exception('no');
+      r.go(() => r.player.playAll([song()]));
+      expect(r.now.failure?.message, contains('damaged'));
+    });
   });
 
   group('songs another player plays', () {

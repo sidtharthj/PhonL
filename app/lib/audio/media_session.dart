@@ -75,7 +75,7 @@ class MediaSessionHandler extends BaseAudioHandler {
     final s = player.state.value;
     final track = s.current;
     // YouTube may not play in the background, so controls there would mislead.
-    if (track == null || track.isYouTube) return _release();
+    if (track == null || s.inYouTube) return _release();
 
     final on = _isOn(s.status);
     if (on) {

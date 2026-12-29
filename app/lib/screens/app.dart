@@ -11,6 +11,7 @@ import '../bring/finder.dart';
 import '../bring/wanted.dart';
 import '../core/contracts.dart';
 import '../core/models.dart';
+import '../data/downloads.dart';
 import '../data/tape_rules.dart';
 import '../desktop/desktop_window.dart' show desktopHousing;
 import '../device/device_nav.dart';
@@ -86,6 +87,7 @@ class App {
     required this.system,
     required this.art,
     this.youtube,
+    this.downloads,
     this.updates,
     this.remover,
     this.accounts = const [],
@@ -102,6 +104,7 @@ class App {
     input = WheelInput(nav: nav, player: player, feedback: this.feedback, openSearch: openSearch, busy: () => deck.motion.value != null);
     deck = TapeDeck(this);
     player.state.addListener(_onPlayer);
+    downloads?.onNews = nav.say;
     _restoreBringing();
   }
 
@@ -113,6 +116,9 @@ class App {
 
   /// Null where it is not available, as in most tests.
   final YouTubeStage? youtube;
+
+  /// Null where nothing can be kept on the device, as in most tests.
+  final Downloads? downloads;
 
   /// Null where the app cannot update itself, as in most tests.
   final Updater? updates;
@@ -210,6 +216,15 @@ class App {
       () => next ? player.playNext(t) : player.addToQueue(t),
       done: next ? 'Playing next.' : 'Added to the queue.');
 
+  void download(List<Track> songs) {
+    final n = downloads?.add(songs) ?? 0;
+    nav.say(switch (n) {
+      0 => 'Nothing to download. It is all here, or on its way.',
+      1 => 'Downloading. You can go on meanwhile.',
+      _ => 'Downloading $n songs, one after the other.',
+    });
+  }
+
   /// Puts the tape in the deck, where it can be seen, and plays it in its own order. A song chosen from the tape that
   /// is in already leaves shuffle as it is: that is set once for the whole mixtape.
   void playTape(Mixtape m, TapeSide side, [int? start]) {
@@ -271,6 +286,7 @@ class App {
 
   void dispose() {
     player.state.removeListener(_onPlayer);
+    downloads?.onNews = null;
     bringing.value?.dispose();
     bringing.dispose();
     input.dispose();

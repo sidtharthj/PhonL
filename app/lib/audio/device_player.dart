@@ -28,11 +28,13 @@ class DevicePlayer implements Player {
     required AudioEngine engine,
     SoundFocus focus = const NoFocus(),
     DurationFound? onDuration,
+    String? Function(String trackId)? downloaded,
     Random? random,
   })  : _library = library,
         _engine = engine,
         _focus = focus,
         _onDuration = onDuration,
+        _downloaded = downloaded,
         _random = random ?? Random() {
     _subs = [
       _engine.phases.listen(_onPhase),
@@ -70,6 +72,9 @@ class DevicePlayer implements Player {
   final AudioEngine _engine;
   final SoundFocus _focus;
   final DurationFound? _onDuration;
+
+  /// The path of a YouTube song that is kept on this device.
+  final String? Function(String trackId)? _downloaded;
   final Random _random;
   late final List<StreamSubscription<Object?>> _subs;
   late final AppLifecycleListener _life;
@@ -157,6 +162,7 @@ class DevicePlayer implements Player {
       sourceLabel: _label,
       failure: _failure,
       ended: _ended,
+      onDevice: _current != null && !_remote,
     );
     _runTicker();
   }
@@ -391,13 +397,17 @@ class DevicePlayer implements Player {
   }
 
   /// YouTube's own player plays the current song. True as soon as it is chosen, before it loads.
-  bool get _remote => _current?.track.isYouTube ?? false;
+  bool get _remote {
+    final t = _current?.track;
+    if (t == null || !t.isYouTube) return false;
+    return _source == null ? _downloaded?.call(t.id) == null : _source is RemoteSource;
+  }
 
-  /// Only files listed in the library are opened, never a path that came with a backup.
+  /// Only downloads and files listed in the library are opened, never a path that came with a backup.
   EngineSource _find(Track t) {
-    if (t.isYouTube) return RemoteSource(t);
-    final path = _library.localPath(t.id);
+    final path = t.isYouTube ? _downloaded?.call(t.id) : _library.localPath(t.id);
     if (path != null) return FileSource(path);
+    if (t.isYouTube) return RemoteSource(t);
     // Without a path it came from another device or a backup.
     throw AppFailure(FailureKind.unavailable,
         t.link == null ? 'This song is a file on another device. Add it here under My files.' : 'This file has been moved or deleted.');
@@ -464,7 +474,7 @@ class DevicePlayer implements Player {
       return AppFailure(
           FailureKind.offline, 'The song is taking too long to load. Check your connection and try again.', e);
     }
-    if (_current?.track.isFile ?? false) {
+    if (_source is FileSource) {
       return AppFailure(
           FailureKind.unknown, 'This file could not be played. It may be damaged or in an unsupported format.', e);
     }

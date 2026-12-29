@@ -24,6 +24,8 @@ it downloaded, so copy `%LOCALAPPDATA%\SoundLounge\downloads` first if you want 
   app's own storage. PhonL's backup file and Android's backups leave it out, and so does the move to a new phone; Time Machine on a Mac does not. What comes back from the folder is checked like a
   backup from a stranger, as other apps that you let into your Drive can change it. Google can read what is in the folder; it is not encrypted beyond what Google does.
 - **Your files.** The app only reads the songs you add. Backups and mixtape codes do not contain where they are.
+- **Downloads.** Songs come only from YouTube's own servers, only as sound, and are looked at before they are kept. They stay in the app's
+  folder on this device, and uninstalling with everything takes them away.
 - **What others send you.** Mixtape codes, backups and playlist files are checked for size and content. The app rebuilds the
   addresses in them from the video's id, so they cannot send you, or the app, anywhere else. A backup sets only looks,
   sounds and past searches. A file that calls itself a song but does not begin like one is not opened.

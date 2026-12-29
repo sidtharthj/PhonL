@@ -555,7 +555,7 @@ class PlayingOptions extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppScope.of(context), p = app.player;
     return ListenableBuilder(
-      listenable: Listenable.merge([p.state, p.sleepRemaining, app.library, app.deck.motion]),
+      listenable: Listenable.merge([p.state, p.sleepRemaining, app.library, app.downloads, app.deck.motion]),
       builder: (_, _) => WheelList(header: SongHeading(track), rows: playingRows(app, track)),
     );
   }

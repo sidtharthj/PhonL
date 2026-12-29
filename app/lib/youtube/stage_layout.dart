@@ -95,7 +95,7 @@ StageSpot? stageSpot(
 
 /// Whether YouTube's picture has a song to show.
 bool stageShowing(YouTubeStage? stage, Player player) =>
-    (stage?.active.value ?? false) && (player.state.value.current?.isYouTube ?? false);
+    (stage?.active.value ?? false) && player.state.value.inYouTube;
 
 /// Tells Now playing how much height the picture takes, in screen units.
 class StageScope extends InheritedWidget {

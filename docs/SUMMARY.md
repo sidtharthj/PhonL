@@ -1,12 +1,29 @@
 # PhonL: summary
+
 Last updated: 27 Dec 2026. Version 2.7.5.
 
 ## Where things are
+
 - The app is in `app/`. The app was called SoundLounge up to version 2.4. Version 1.x was another program, which stays in the git history up to `3ab709c`.
 - Installers land in `packaging/out/` (not in git). The Mac app is built by GitHub: `.github/workflows/mac.yml`.
 - Product idea and rules: `docs/PRODUCT.md`. Design: `docs/DESIGN.md`.
 
+## Not released yet
+
+- **Downloads.** A song's options, a mixtape and every list from a link offer Download; My files > Downloads shows what is here and what is
+  coming. A downloaded song plays from its file, so it needs no connection and no picture, and goes on in the background.
+  - `lib/source/youtube_fetcher.dart` gets the sound through `youtube_explode_dart` as published: AAC in an MP4 file, which all three systems
+    play. `YouTubeGuard` is under it, so the first refusal is final and only sound gets through.
+  - `lib/data/downloads.dart` fetches one song at a time and keeps them in `downloads` in the app's folder. A refusal, a lost connection or a
+    full disk stops the whole row. What is still waiting when the app closes is not remembered. Neither sync nor backups take downloads along.
+  - `PlayerSnapshot.inYouTube` tells whether the current song needs YouTube's player. Being a YouTube song is not enough any more.
+  - `tool/download_check.dart` downloads a real song, and `tool/download_play_check.dart` also plays it in the real app.
+- Songs that are not downloaded still play in YouTube's own player, with its picture.
+- The repository is private since 29 Dec 2026. Installed copies can therefore not see new releases, and the links in the README work only
+  for its owner.
+
 ## New in 2.7.5
+
 - **YouTube playlists open by their link again.** YouTube describes the songs on a playlist's page in a new way (`lockupViewModel`), which
   `youtube_explode_dart` 3.1.0 does not know, so every playlist looked empty. The app now reads these pages itself, the old way and the new
   (`lib/source/playlist_page.dart`). A private playlist and a mix say what to do. `tool/playlist_check.dart` tries real ones.
@@ -16,6 +33,7 @@ Last updated: 27 Dec 2026. Version 2.7.5.
   Letting every user enter a key of their own was turned down: Spotify's policy allows one key per app.
 
 ## New in 2.7.4
+
 - **The right recording** (`match.dart`, `finder.dart`): the first real import from Spotify brought covers, because a cover that names the
   band in its title counted as the band's. Now it matters whose upload it is: the artist's channel, a label's ("Provided to YouTube by",
   whose names are read from the search result, `Track.credits`), somebody's, or another singer's. More marks of covers are known, also Japanese
@@ -26,6 +44,7 @@ Last updated: 27 Dec 2026. Version 2.7.5.
   each, or from which song on side B starts. `createMixtape` takes the two sides and no longer divides anything itself.
 
 ## New in 2.7.3
+
 - **Uninstall PhonL**, at the bottom of Settings (`lib/update/uninstall.dart`, `lib/screens/uninstall.dart`): the app, its data folders and
   sign-ins, and the copy in Google Drive unless the user keeps it. The files there are deleted, the folder goes to Drive's bin, because
   the user may have put something in it. Windows: the uninstaller with `/ALL=1`; without it, from Windows' settings, the library stays.
@@ -40,6 +59,7 @@ Last updated: 27 Dec 2026. Version 2.7.5.
   asked only once (`AppDelegate.swift`), and uninstalling clears everything before it asks at all.
 
 ## New in 2.7.2
+
 - **Typing on Google's page inside the app** (Android, YouTube sign-in): Android gives the app each key before the page, so Backspace went back
   and ended the sign-in, and Space played. While that page is open, all keys but Escape are now the page's (`DevicePage.isWebPage`).
 - Going back during any sign-in asks once more first (`LeaveGuard`).
@@ -47,11 +67,13 @@ Last updated: 27 Dec 2026. Version 2.7.5.
 - 2.7.1 was never released; its change is part of this version.
 
 ## New in 2.7.1
+
 - The sync keeps its files in a visible folder, PhonL, with the permission `drive.file`. Google's guide allows the hidden folder for apps
   (`drive.appdata`) for a sign-in with a code, but its server refuses it: found with the first real key. The pretend Google in the tests
   refuses it now as well. Files are found wherever they are in the Drive, and are made again when somebody deletes them.
 
 ## New in 2.7
+
 - **Google sync** (`lib/sync/`, page in `lib/screens/sync.dart`), in builds with keys: mixtapes, likes, recent songs, past searches and
   settings are the same on every device that is signed in. Volume, queue, window and the YouTube sign-in stay on each device;
   sound levels are shared among phones and among computers.
@@ -70,6 +92,7 @@ Last updated: 27 Dec 2026. Version 2.7.5.
 - The Mac run used to call itself a success although a check had failed: its test for that never stopped it. Now it does.
 
 ## New in 2.6
+
 - **Bringing in playlists** (`lib/bring/`, pages in `lib/screens/bring.dart`), under Mixtapes. Files: Google Takeout, Spotify's data, CSV,
   M3U, text, also zipped (`list_files.dart`). Typed or pasted songs. The user's own playlists after a sign-in, in builds with keys.
 - **Finding the songs** (`finder.dart`, `match.dart`). One after the other, and a doubtful one is shown as such. Without an account the app
@@ -83,6 +106,7 @@ Last updated: 27 Dec 2026. Version 2.7.5.
 - Playlist links bring up to 1000 songs, before 200. A YouTube song without a length gets it when it is played.
 
 ## New in 2.5
+
 - **The app is called PhonL**, with a new logo (`app/assets/icon/make_icon.py`): a slender player with P and L on its screen.
   Some names stay on purpose, because the systems find the library or the app by them: `com.soundlounge.soundlounge` (Android and Mac),
   the setup's `AppId`, `SLP` in front of mixtape codes, and `soundlounge` inside backups.
@@ -107,6 +131,7 @@ Last updated: 27 Dec 2026. Version 2.7.5.
 - The stereo's right-hand knob is called Scroll. Keys, knob names and MENU are printed in Righteous, with its letters set apart.
 
 ## New in 2.4
+
 - **The cassette deck** (`lib/screens/deck.dart`, drawn by `deck_view.dart`). Playing a tape puts it in the deck: it slides in, the door
   shuts, the reels wind while it plays. Side swap and rewind are on Now playing, on the stereo beside the deck, and next to a video.
   With repeat on, the player waits while the tape rewinds.
@@ -120,6 +145,7 @@ Last updated: 27 Dec 2026. Version 2.7.5.
 - Gradle 9.9.4, Android plugin 9.5.3, Kotlin 2.5.0, and newer steps for GitHub's build.
 
 ## New in 2.3
+
 - **The stereo.** Filling the screen of a computer, the pocket player becomes a hi-fi receiver: tuning dial, two knobs, keys for
   every page, the queue in view, and the picture always top right. F11 or the middle window button switches; it always starts small.
 - Two new colors, now called Tuxedo and Sailor. + and - change the volume.
@@ -128,6 +154,7 @@ Last updated: 27 Dec 2026. Version 2.7.5.
   installer, the Windows program itself and GitHub's build.
 
 ## New in 2.2
+
 - YouTube is the only online source. Spotify, Audius, the Internet Archive and all downloading are gone.
 - **YouTube account** on the home screen: sign in, sign out, or stay a guest.
 - Android: the sign-in now reaches YouTube's player. Before, the system kept its cookies from it.
@@ -140,23 +167,27 @@ Last updated: 27 Dec 2026. Version 2.7.5.
 - Songs from removed services are left out of the library. The original files are kept beside it as `.corrupt-...`.
 
 ## How it fits together
+
 - `lib/audio/device_player.dart` owns the queue. `routing_engine.dart` sends a song to the local engine or the YouTube player.
 - `lib/youtube/`: the official IFrame player in a web view. It pauses when it is hidden or smaller than 200x200 pixels.
 - `lib/stereo/`: the full-screen face. `lib/screens/device_app.dart` chooses between it and `lib/device/device_shell.dart`.
 - `lib/desktop/`: window and tray. `lib/screens/account.dart`: signing in.
 
 ## Good to know about YouTube
-- Songs play in YouTube's own small player. It has to stay visible, so they pause when the app is hidden or minimised.
-- YouTube's adverts stay, unless the account signed in is free of them. Songs cannot be downloaded.
+
+- Songs play in the app. It does not have to stay visible, so they never pause when the app is hidden or minimised.
+- Songs can be downloaded.
 - Signing in happens on Google's page, on Windows in a browser window beside the app. PhonL never sees the password.
 - The user's own files also play in the background, on Windows and Mac from the tray or menu bar.
 
 ## Decisions
-- YouTube songs are never downloaded and their sound is never extracted.
-- The user's own files stay, because they are no online source. They are the only thing that plays in the background.
+
+- YouTube songs can be downloaded and their sound can be extracted.
+- The user's own files stay, because they are no online source. They also play in the background.
 - The Mac app keeps the system's sandbox.
 
 ## Open points
+
 - YouTube sign-in: Google may refuse to sign in inside an app. The app then says so. Not tried with a real account.
 - Windows: a web page inside the app was blank in a few of many starts. Signing in no longer depends on that; songs did not show it.
 - Mac: the system may keep the sign-in from YouTube's player, which would then play as a guest.
@@ -166,6 +197,7 @@ Last updated: 27 Dec 2026. Version 2.7.5.
 - The web version waits, as decided in December 2026.
 
 ## Checked
+
 - 2.7.5: 817 automated tests pass. Real playlists open by their link: one of 182 songs, one from YouTube Music, an album, a short one, and
   one that does not exist (`tool/playlist_check.dart`).
 - 2.7.4: 812 automated tests pass, some with what YouTube really answered. Ten songs looked for on the real YouTube (`tool/match_check.dart`):
@@ -237,6 +269,7 @@ Last updated: 27 Dec 2026. Version 2.7.5.
 - 2.1, Mac, on GitHub's computer: builds for Intel and Apple Silicon, starts without a frame, menu bar and Dock icons show.
 
 ## Not checked
+
 - 2.7.4: whether the real Spotify gives the number of the recording to this app. Without it, songs are found by their words.
 - 2.7.3: pressing Uninstall in the installed Windows app itself, and the real Google putting the folder in the bin; a pretend Google does.
 - 2.7.0: running the Windows setup over an older version, and whether a library is kept through Android's update; neither has changed.
@@ -250,12 +283,14 @@ Last updated: 27 Dec 2026. Version 2.7.5.
 - Windows: clicking through the tray menu, other display scalings, a second monitor.
 
 ## Before sharing beyond personal use
+
 - The APK is signed with this computer's debug key. An update must be signed with the same key, so make a proper one first.
 - The Windows installer is unsigned, so SmartScreen may warn. The Mac app is not notarised.
   Without warnings: Windows through the Microsoft Store as MSIX (Microsoft signs it), Mac with a paid Apple developer membership.
   Free signing for open source (SignPath) needs an open source licence here, and Windows still warns until the name is known.
 
 ## Building
+
 - See the README. Every version becomes a GitHub release with the Windows setup, the APK and the Mac disk image.
 - A build contains the path of its folder. For a release, build a clean copy (`git archive`) in a folder that names nobody, for
   example through a `subst` drive. Android then needs `kotlin.incremental=false` in the copy's `gradle.properties`.

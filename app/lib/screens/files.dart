@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../device/pixel.dart';
 import '../device/wheel_list.dart';
 import 'app.dart';
+import 'downloads.dart';
 import 'tracks.dart';
 
 class FilesScreen extends StatefulWidget {
@@ -33,6 +34,13 @@ class _FilesScreenState extends State<FilesScreen> {
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
+    final kept = app.downloads;
+    if (kept == null) return _list(app);
+    return ListenableBuilder(listenable: kept, builder: (_, _) => _list(app));
+  }
+
+  Widget _list(App app) {
+    final kept = app.downloads;
     return LibraryTracks(
       tracks: (l) => l.files,
       label: 'My files',
@@ -40,7 +48,15 @@ class _FilesScreenState extends State<FilesScreen> {
       emptyGlyph: Glyph.folder,
       emptyTitle: 'No files yet',
       emptyText: 'Add music you already have. The files stay where they are and are never changed.',
-      lead: [WheelRow(_busy ? 'Adding files' : 'Add files', glyph: Glyph.plus, onSelect: _add)],
+      lead: [
+        WheelRow(_busy ? 'Adding files' : 'Add files', glyph: Glyph.plus, onSelect: _add),
+        if (kept != null)
+          WheelRow('Downloads',
+              glyph: Glyph.down,
+              detail: kept.coming.isNotEmpty ? '${kept.coming.length} coming' : (kept.songs.isEmpty ? 'None' : '${kept.songs.length}'),
+              chevron: true,
+              onSelect: () => app.nav.push<void>('Downloads', (_) => const DownloadsScreen())),
+      ],
       extra: (t) => [
         WheelRow('Remove from this list', onSelect: () {
           app.nav.pop();

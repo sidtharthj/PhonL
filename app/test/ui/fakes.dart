@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:phonl/bring/wanted.dart';
 import 'package:phonl/core/contracts.dart';
 import 'package:phonl/core/models.dart';
+import 'package:phonl/data/downloads.dart';
 import 'package:phonl/device/dithered_art.dart';
 import 'package:phonl/device/feedback.dart';
 import 'package:phonl/screens/app.dart';
@@ -273,7 +274,8 @@ class FakeSystem implements SystemPort {
 }
 
 class Rig {
-  Rig({this.youtube, this.feedback, this.updates, this.remover, this.accounts = const [], this.sync});
+  Rig({this.downloads, this.youtube, this.feedback, this.updates, this.remover, this.accounts = const [], this.sync});
+  final Downloads? downloads;
   final Sync? sync;
   final List<ListAccount> accounts;
   final Updater? updates;
@@ -289,6 +291,7 @@ class Rig {
     art: ArtStore(load: (url) async => Uint8List.fromList(await File('test/ui/covers/${url.split(':').last}').readAsBytes())),
     feedback: feedback ?? NoFeedback(),
     youtube: youtube,
+    downloads: downloads,
     updates: updates,
     remover: remover,
     accounts: accounts,

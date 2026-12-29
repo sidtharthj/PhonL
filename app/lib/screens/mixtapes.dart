@@ -442,7 +442,7 @@ class _TapeScreenState extends State<TapeScreen> {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     return ListenableBuilder(
-      listenable: Listenable.merge([app.library, app.player.state, app.deck.motion]),
+      listenable: Listenable.merge([app.library, app.downloads, app.player.state, app.deck.motion]),
       builder: (context, _) {
         final m = app.library.mixtape(widget.id), deck = app.deck.loaded;
         if (m == null) return const _Gone();
@@ -495,6 +495,8 @@ class _TapeScreenState extends State<TapeScreen> {
             ...side(TapeSide.b),
             if (draft == null) ...[
               WheelRow('Add songs', glyph: Glyph.plus, chevron: true, onSelect: () => _add(app, m)),
+              if (app.downloads?.missing(m.songs) case final n? when n > 0)
+                WheelRow('Download the mixtape', glyph: Glyph.down, detail: count(n, 'song'), onSelect: () => app.download(m.songs)),
               if (_lopsided(m)) WheelRow('Even out the sides', glyph: Glyph.swap, onSelect: () => _evenOut(app)),
               WheelRow('Edit mixtape', chevron: true, onSelect: () => _edit(app)),
               WheelRow('Copy mixtape code',

@@ -91,6 +91,7 @@ class PlayerSnapshot {
     this.sourceLabel,
     this.failure,
     this.ended = false,
+    this.onDevice = false,
   });
   final List<Track> queue;
   final int index;
@@ -105,13 +106,19 @@ class PlayerSnapshot {
 
   /// Stopped by itself after the last song.
   final bool ended;
+
+  /// The current song plays from a file here, which a downloaded YouTube song does as well.
+  final bool onDevice;
   Track? get current => index >= 0 && index < queue.length ? queue[index] : null;
+
+  /// The current song needs YouTube's own player, with its picture in view.
+  bool get inYouTube => !onDevice && (current?.isYouTube ?? false);
 }
 
 /// What plays after the queue: these songs instead of it, once [wait] is over. Repeat and shuffle stay as they are.
 typedef Onward = ({List<Track> tracks, String? label, Future<void>? wait});
 
-/// Playback: YouTube songs in YouTube's own player, the user's files directly.
+/// Playback: YouTube songs in YouTube's own player, downloaded ones and the user's files directly.
 /// A failed track sets status failed with a message; it must never skip in an endless loop.
 abstract interface class Player {
   ValueListenable<PlayerSnapshot> get state;

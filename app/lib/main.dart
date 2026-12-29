@@ -13,6 +13,7 @@ import 'audio/media_session.dart';
 import 'audio/routing_engine.dart';
 import 'bring/keys.dart';
 import 'data/app_folder.dart';
+import 'data/downloads.dart';
 import 'data/local_library.dart';
 import 'desktop/desktop_window.dart';
 import 'device/dithered_art.dart';
@@ -24,6 +25,7 @@ import 'screens/update.dart';
 import 'update/installers.dart';
 import 'update/uninstall.dart';
 import 'update/updater.dart';
+import 'source/youtube_fetcher.dart';
 import 'source/youtube_source.dart';
 import 'sync/google_sync.dart';
 import 'youtube/youtube_player.dart';
@@ -66,12 +68,14 @@ Updater? _updater() {
 Future<App> _composeWith(JustAudioEngine engine) async {
   final support = await appFolder();
   final lib = await LocalLibrary.open(dir: Directory(p.join(support.path, 'library')));
+  final downloads = await _downloads(Directory(p.join(support.path, 'downloads')));
   final youtube = YouTubePlayer();
   final player = DevicePlayer(
     library: lib,
     engine: RoutingEngine(engine, {'youtube': youtube.engine}),
     focus: await openSoundFocus(),
     onDuration: (t, d) => unawaited(lib.updateFileDuration(t.id, d)),
+    downloaded: downloads?.pathOf,
   );
   final sync = googleSync(lib, Directory(p.join(support.path, 'sync')));
   unawaited(sync?.start());
@@ -79,6 +83,7 @@ Future<App> _composeWith(JustAudioEngine engine) async {
   return App(
     library: lib,
     music: YouTubeSource(),
+    downloads: downloads,
     player: player,
     system: const DeviceSystem(),
     art: ArtStore(),
@@ -88,6 +93,16 @@ Future<App> _composeWith(JustAudioEngine engine) async {
     accounts: listAccounts(),
     sync: sync,
   );
+}
+
+/// Without them everything else still works, so trouble here must not keep the app from starting.
+Future<Downloads?> _downloads(Directory dir) async {
+  try {
+    return await Downloads.open(dir: dir, fetcher: YouTubeFetcher());
+  } catch (e) {
+    debugPrint('Downloads are not available: $e');
+    return null;
+  }
 }
 
 class Root extends StatefulWidget {
@@ -126,6 +141,7 @@ class _RootState extends State<Root> {
     }
     try {
       await app.player.dispose().timeout(const Duration(seconds: 2), onTimeout: () {});
+      await app.downloads?.close().timeout(const Duration(seconds: 2), onTimeout: () {});
       if (app.library case final LocalLibrary l) await l.close().timeout(const Duration(seconds: 4));
     } catch (e) {
       debugPrint('Closing did not finish cleanly: $e');

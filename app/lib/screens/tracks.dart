@@ -9,6 +9,7 @@ import '../device/pixel.dart';
 import '../device/skin.dart';
 import '../device/wheel_list.dart';
 import 'app.dart';
+import 'downloads.dart';
 import 'mixtapes.dart';
 
 /// One song as a row. [onSelect] is the centre button; holding it opens the song's options.
@@ -39,7 +40,7 @@ class SongOptions extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     return ListenableBuilder(
-      listenable: app.library,
+      listenable: Listenable.merge([app.library, app.downloads]),
       builder: (_, _) => WheelList(
         header: SongHeading(track),
         rows: [
@@ -79,6 +80,7 @@ List<WheelRow> songActions(App app, Track t) {
     WheelRow(app.library.isLiked(t.id) ? 'Unlike' : 'Like',
         glyph: app.library.isLiked(t.id) ? Glyph.heart : null, onSelect: () => app.like(t)),
     WheelRow('Add to a mixtape', chevron: true, onSelect: () => app.nav.push<void>('Add to a mixtape', (_) => PickTape(track: t))),
+    ?downloadRow(app, t),
     if (t.isYouTube)
       WheelRow('Similar songs',
           chevron: true,
@@ -272,18 +274,19 @@ class _LoadedTracksState extends State<LoadedTracks> {
         rows: [WheelRow('Search', chevron: true, onSelect: app.openSearch)],
       );
     }
-    final to = widget.target, many = to == null && got.tracks.length > 1;
+    final to = widget.target, many = to == null && got.tracks.length > 1, keeps = many && app.downloads != null;
     return ListenableBuilder(
       listenable: Listenable.merge([app.library, app.player.state]),
       builder: (_, _) {
         final on = alreadyOn(app, to);
         return WheelList(
           key: const ValueKey('list'),
-          initial: many ? 1 : 0,
+          initial: keeps ? 2 : (many ? 1 : 0),
           rows: [
             if (many)
               WheelRow('Save as a mixtape',
                   glyph: Glyph.plus, chevron: true, onSelect: () => saveAsMixtape(app, got.tracks, got.title)),
+            if (keeps) WheelRow('Download all', glyph: Glyph.down, onSelect: () => app.download(got.tracks)),
             for (final (i, t) in got.tracks.indexed)
               trackRow(app, t,
                   onSelect: to == null ? () => app.play(got.tracks, i, label: got.title) : () => putOnTape(app, to, t),
@@ -321,6 +324,8 @@ class ErrorList extends StatelessWidget {
       rows: [
         WheelRow('Try again', onSelect: retry),
         ...more,
+        if (app.downloads?.songs case final kept? when offline && kept.isNotEmpty)
+          WheelRow('Play my downloads', onSelect: () => app.play(kept, 0, label: 'Downloads')),
         if (offline && app.library.files.isNotEmpty)
           WheelRow('Play my files', onSelect: () => app.play(app.library.files, 0, label: 'My files')),
       ],
