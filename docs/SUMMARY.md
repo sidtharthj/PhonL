@@ -1,10 +1,16 @@
 # PhonL: summary
-Last updated: 27 Dec 2026. Version 2.7.5.
+Last updated: 29 Dec 2026. Version 2.7.5.
 
 ## Where things are
 - The app is in `app/`. The app was called SoundLounge up to version 2.4. Version 1.x was another program, which stays in the git history up to `3ab709c`.
 - Installers land in `packaging/out/` (not in git). The Mac app is built by GitHub: `.github/workflows/mac.yml`.
-- Product idea and rules: `docs/PRODUCT.md`. Design: `docs/DESIGN.md`.
+- Product idea and rules: `docs/PRODUCT.md`. Where another document says something else, that one counts. Design: `docs/DESIGN.md`.
+
+## Decided, not built yet
+`docs/PRODUCT.md` changed on 29 December 2026. Version 2.7.5 does not do these things yet:
+- **YouTube songs play in the app.** Today they play in YouTube's own embedded player. The rules that asked for that player are gone, and so is
+  the exception for its picture: what the app plays itself is audio only.
+- **Everything can be downloaded.** Today nothing can. This replaces the rule that nothing is downloaded, which came with 2.2.
 
 ## New in 2.7.5
 - **YouTube playlists open by their link again.** YouTube describes the songs on a playlist's page in a new way (`lockupViewModel`), which
@@ -146,17 +152,21 @@ Last updated: 27 Dec 2026. Version 2.7.5.
 - `lib/desktop/`: window and tray. `lib/screens/account.dart`: signing in.
 
 ## Good to know about YouTube
+This is how 2.7.5 works. What is to change is under "Decided, not built yet".
 - Songs play in YouTube's own small player. It has to stay visible, so they pause when the app is hidden or minimised.
-- YouTube's adverts stay, unless the account signed in is free of them. Songs cannot be downloaded.
+- YouTube's adverts stay, unless the account signed in is free of them. Songs cannot be downloaded yet.
 - Signing in happens on Google's page, on Windows in a browser window beside the app. PhonL never sees the password.
 - The user's own files also play in the background, on Windows and Mac from the tray or menu bar.
 
 ## Decisions
-- YouTube songs are never downloaded and their sound is never extracted.
-- The user's own files stay, because they are no online source. They are the only thing that plays in the background.
+- YouTube songs are to play in the app, and everything is to be downloadable (29 December 2026). Before, YouTube songs were never to be
+  downloaded or their sound extracted.
+- YouTube stays the only online source. The user's own files stay too, because they are no online source. In 2.7.5 they are the only thing
+  that plays in the background.
 - The Mac app keeps the system's sandbox.
 
 ## Open points
+- Playing YouTube songs in the app and downloading are still to be built, see "Decided, not built yet".
 - YouTube sign-in: Google may refuse to sign in inside an app. The app then says so. Not tried with a real account.
 - Windows: a web page inside the app was blank in a few of many starts. Signing in no longer depends on that; songs did not show it.
 - Mac: the system may keep the sign-in from YouTube's player, which would then play as a guest.
