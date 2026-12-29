@@ -1,12 +1,20 @@
 # PhonL: summary
 
-Last updated: 27 Dec 2026. Version 2.7.5.
+Last updated: 29 Dec 2026. Version 2.7.5, and downloads, which are not released yet.
 
 ## Where things are
 
 - The app is in `app/`. The app was called SoundLounge up to version 2.4. Version 1.x was another program, which stays in the git history up to `3ab709c`.
 - Installers land in `packaging/out/` (not in git). The Mac app is built by GitHub: `.github/workflows/mac.yml`.
-- Product idea and rules: `docs/PRODUCT.md`. Design: `docs/DESIGN.md`.
+- Product idea and rules: `docs/PRODUCT.md`. Where another document says something else, that one counts. Design: `docs/DESIGN.md`.
+
+## Decided, not built yet
+
+`docs/PRODUCT.md` changed on 29 December 2026. These parts of it, and what was decided along with it, are still to do:
+
+- **YouTube songs play in the app**, as sound only, also while it is hidden or minimised. Today only downloaded songs do. The others play in
+  YouTube's own embedded player. The rules that asked for that player are gone, and so is the exception for its picture.
+- **A way around YouTube's robot check.** Today a download stops at the check and can be tried again later.
 
 ## Not released yet
 
@@ -175,19 +183,24 @@ Last updated: 27 Dec 2026. Version 2.7.5.
 
 ## Good to know about YouTube
 
-- Songs play in the app. It does not have to stay visible, so they never pause when the app is hidden or minimised.
-- Songs can be downloaded.
+What is to change is under "Decided, not built yet".
+
+- Downloaded songs play in the app, also when it is hidden or minimised. Every song can be downloaded.
+- The others still play in YouTube's own small player. It has to stay visible, so they pause when the app is hidden or minimised.
+- That player shows YouTube's adverts, unless the account signed in is free of them.
 - Signing in happens on Google's page, on Windows in a browser window beside the app. PhonL never sees the password.
 - The user's own files also play in the background, on Windows and Mac from the tray or menu bar.
 
 ## Decisions
 
-- YouTube songs can be downloaded and their sound can be extracted.
-- The user's own files stay, because they are no online source. They also play in the background.
+- YouTube songs are to play in the app, and everything can be downloaded (29 December 2026). Before, YouTube songs were never to be
+  downloaded or their sound extracted.
+- YouTube stays the only online source. The user's own files stay too, because they are no online source. They also play in the background.
 - The Mac app keeps the system's sandbox.
 
 ## Open points
 
+- Downloads were not tried on Android or a Mac yet, and YouTube refuses some of them with its robot check.
 - YouTube sign-in: Google may refuse to sign in inside an app. The app then says so. Not tried with a real account.
 - Windows: a web page inside the app was blank in a few of many starts. Signing in no longer depends on that; songs did not show it.
 - Mac: the system may keep the sign-in from YouTube's player, which would then play as a guest.
@@ -198,6 +211,9 @@ Last updated: 27 Dec 2026. Version 2.7.5.
 
 ## Checked
 
+- Downloads, 29 Dec 2026: 846 automated tests pass. One real video came whole in 6 seconds (`tool/download_check.dart`); two other tries met
+  the robot check, and the app said so and kept nothing. The real app on Windows plays a file of the same kind made for the purpose, and goes to
+  another place in it (`tool/download_play_check.dart`).
 - 2.7.5: 817 automated tests pass. Real playlists open by their link: one of 182 songs, one from YouTube Music, an album, a short one, and
   one that does not exist (`tool/playlist_check.dart`).
 - 2.7.4: 812 automated tests pass, some with what YouTube really answered. Ten songs looked for on the real YouTube (`tool/match_check.dart`):
