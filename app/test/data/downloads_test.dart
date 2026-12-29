@@ -132,7 +132,10 @@ void main() {
       await rest(d);
       await d.close();
       final e = await start();
-      await rest(e);
+      // They come in the background, and nobody is told when.
+      for (var i = 0; i < 400 && songs.any((t) => e.coverOf(t.artUrl!) == null); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
       expect(asked..sort(), ['a', 'b']);
       expect([for (final t in songs) e.coverOf(t.artUrl!)], everyElement(isNotNull));
       await e.close();
