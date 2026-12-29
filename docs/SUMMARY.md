@@ -16,6 +16,16 @@ Last updated: 29 Dec 2026. Version 2.8.1.
   The system's sandbox keeps the app from starting a program from outside. The idea: put `yt-dlp_macos` into the app when GitHub builds it.
   Until then the Mac app shows no downloads.
 
+- **More for 2.8.1**, from trying 2.8.0 on an Android phone. The version is published once these are in:
+  - A small download symbol on the rows of downloaded songs, in front of the artist's name and below the first letter of the title. When the
+    artist's name is too long, only the name scrolls and the symbol stays.
+  - Vibration does nothing on the phone. Probable cause: `HapticFeedback` follows the phone's own setting for touch vibration, and its
+    `selectionClick` is too faint to feel on many phones. The idea: use the vibrator directly from `MainActivity.kt`. The permission is there.
+  - The wheel sounds too muffled on Android and has to come out more against the rest. The buttons are fine as they are.
+  - The About page goes. The version is still shown on the Updates page.
+  - Seven more themes, at the end of `Skin.all`: three of one tone like Tuxedo, two of two tones like Sailor, and two with the mood of a dark
+    theme that are not black.
+
 ## New in 2.8.1
 
 - **A press on a song opens its menu**, by touch, by the centre button and on the stereo, so that it never interrupts what plays. Play is the
