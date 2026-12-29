@@ -265,6 +265,13 @@ What was begun as 2.8.1 is in here too; there was no release of that name.
 
 ## Checked
 
+- 2.9.0, 30 Dec 2026: 955 automated tests pass here and on GitHub. Four songs that used to come in as concert versions are found as the studio
+  recording on the real YouTube (`tool/match_check.dart`, `SET=concerts`).
+- 2.9.0 on the Android emulator, the released APK: it takes the place of 2.8.0; the vibrator gets a click for the wheel and a stronger one for a
+  press; a song from the search plays after about 18 seconds, goes on after leaving the app, and a similar one follows it. How it feels and
+  sounds on a real phone is still to be heard.
+- 2.9.0 on Windows, the real app: two songs play from their sound in the minimised window, one after the other. Mac at GitHub: files, a mixtape,
+  the stereo, updating and uninstalling.
 - 2.8.0 on the owner's Android phone, 30 Dec 2026: songs go on with the screen locked, with a small gap between two; downloads play offline; of five
   songs from a Spotify link four were right, and the fifth was a concert version, which 2.9.0 fixes.
 - Sound only, 29 Dec 2026, 915 automated tests pass. The real app on Windows, started from nothing: a song was heard after 6 seconds and took
@@ -374,8 +381,8 @@ What was begun as 2.8.1 is in here too; there was no release of that name.
 ## Building
 
 - See the README. Every version becomes a GitHub release with the Windows setup, the APK and the Mac disk image.
-- A build contains the path of its folder. For a release, build a clean copy (`git archive`) in a folder that names nobody, for
-  example through a `subst` drive. Android then needs `kotlin.incremental=false` in the copy's `gradle.properties`.
+- A build contains the path of its folder and, since nativeapi 0.6.4, that of the packages. For a release, build a clean copy (`git archive`)
+  in a folder that names nobody, for example through a `subst` drive, with `PUB_CACHE` in it as well. Android then needs `kotlin.incremental=false` in the copy's `gradle.properties`.
 - Memory was tight on the first computer: run one build or the emulator at a time.
 - Gradle's download can time out when one of GitHub's servers is unreachable. Fetching the zip into its folder under
   `~/.gradle/wrapper/dists` with curl helps; Gradle checks it.
