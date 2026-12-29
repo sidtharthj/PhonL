@@ -1,4 +1,4 @@
-"""Puts the README's pictures together from what `flutter test test/stereo/store_shots_test.dart` drew. Needs Pillow."""
+"""Puts the README's pictures together from what `flutter test test/stereo/store_shots_test.dart test/stereo/store_clips_test.dart` drew. Needs Pillow."""
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter
@@ -55,8 +55,7 @@ put(hero, right, 700 + mid.width // 2 + 26, 132)
 put(hero, mid, 700 - mid.width // 2, 60, 22)
 save(hero, DOCS / "device.png")
 
-for name in ("stereo", "stereo_song"):
-    save(shot(name).convert("RGB").resize((1536, 864), Image.LANCZOS), DOCS / f"{name}.png")
+save(shot("stereo_song").convert("RGB").resize((1536, 864), Image.LANCZOS), DOCS / "stereo_song.png")
 
 # Three pages side by side, for each part of the README.
 for name, pages in {
@@ -88,19 +87,30 @@ for i, skin in enumerate(order):
     put(colors, d, round(60 + (i - top + 0.5 if below else i) * step), 318 if below else 32, 10)
 save(colors, DOCS / "colors.png")
 
-# The deck, moving. One palette for all, or the colors would flicker.
-frames = []
-for f in sorted((SHOTS / "store_deck").glob("*.png")):
-    c = Image.new("RGBA", (400, 560), BACK + (255,))
-    d = device(Image.open(f), 500)
-    put(c, d, (400 - d.width) // 2, 24, 12)
-    frames.append(c.convert("RGB"))
-strip = Image.new("RGB", (400 * 4, 560))
-for i, n in enumerate((0, len(frames) // 3, len(frames) // 2, len(frames) - 1)):
-    strip.paste(frames[n], (400 * i, 0))
-palette = strip.quantize(160, method=Image.Quantize.MEDIANCUT)
-frames = [f.quantize(palette=palette, dither=Image.Dither.NONE) for f in frames]
-frames[0].save(DOCS / "tape.gif", save_all=True, append_images=frames[1:], duration=70, loop=0, optimize=True)
+# What moves, filmed by test/stereo/store_clips_test.dart. One palette for all of a clip, or the colors would flicker.
+def clip(name, scene, colors):
+    frames = [scene(Image.open(f)).convert("RGB") for f in sorted((SHOTS / f"clip_{name}").glob("*.png"))]
+    w, h = frames[0].size
+    strip = Image.new("RGB", (w * 6, h))
+    for i in range(6):
+        strip.paste(frames[i * (len(frames) - 1) // 5], (w * i, 0))
+    palette = strip.quantize(colors, method=Image.Quantize.MEDIANCUT)
+    frames = [f.quantize(palette=palette, dither=Image.Dither.NONE) for f in frames]
+    # The last picture stays a moment before it starts again.
+    frames[0].save(DOCS / f"{name}.gif", save_all=True, append_images=frames[1:],
+                   duration=[70] * (len(frames) - 1) + [900], loop=0, optimize=True)
 
-for f in sorted(DOCS.glob("*.png")) + [DOCS / "tape.gif"]:
+
+def on_card(img):
+    c = Image.new("RGBA", (400, 560), BACK + (255,))
+    d = device(img, 500)
+    put(c, d, (400 - d.width) // 2, 24, 12)
+    return c
+
+
+clip("player", on_card, 160)
+clip("tape", on_card, 160)
+clip("stereo", lambda img: img.convert("RGB").resize((960, 540), Image.LANCZOS), 128)
+
+for f in sorted(DOCS.glob("*.png")) + sorted(DOCS.glob("*.gif")):
     print(f.name, Image.open(f).size, f.stat().st_size // 1024, "KB")

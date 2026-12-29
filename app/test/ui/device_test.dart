@@ -9,6 +9,7 @@ import 'package:phonl/core/models.dart';
 import 'package:phonl/device/click_wheel.dart';
 import 'package:phonl/device/device_shell.dart';
 import 'package:phonl/device/side_key.dart';
+import 'package:phonl/device/skin.dart';
 import 'package:phonl/device/wheel_list.dart';
 import 'package:phonl/screens/now_playing.dart';
 import 'package:phonl/screens/settings.dart';
@@ -337,7 +338,7 @@ void main() {
     await settle(t);
     r.app.input.step(2);
     await settle(t);
-    expect(r.app.trySkin.value, 2);
+    expect(r.app.trySkin.value, Skin.usual + 2);
     r.app.input.menu();
     await settle(t);
     expect(r.app.trySkin.value, isNull);

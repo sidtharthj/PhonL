@@ -379,5 +379,5 @@ What was begun as 2.8.1 is in here too; there was no release of that name.
 - Memory was tight on the first computer: run one build or the emulator at a time.
 - Gradle's download can time out when one of GitHub's servers is unreachable. Fetching the zip into its folder under
   `~/.gradle/wrapper/dists` with curl helps; Gradle checks it.
-- The README's pictures: `flutter test test/stereo/store_shots_test.dart`, then `python packaging/pictures.py`.
+- The README's pictures: `flutter test test/stereo/store_shots_test.dart test/stereo/store_clips_test.dart` (the second films the moving ones), then `python packaging/pictures.py`.
 - `app/tool/youtube_check.dart` plays 20 well-known songs silently to see whether YouTube's player still works.

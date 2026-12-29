@@ -17,6 +17,8 @@ All of YouTube's music behind it. Free, for Windows, Android and Mac.
 
 ## Spin it
 
+<img align="right" width="300" src="docs/player.gif" alt="The wheel turns through a list, opens a song and plays it">
+
 The wheel is the whole player. Turn it to scroll, change the volume or seek; press the middle to choose. It ticks and buzzes
 under your finger on a phone, follows your mouse on a computer, and every key you would expect works too. Spin faster, and a
 long list flies by.
@@ -25,6 +27,8 @@ Two small buttons sit beside it. The three dots open the options of a song, and 
 
 On your desktop there is no window around it, just the player. Drag it anywhere, make it any size, keep it on top of
 everything else, or let it play on from the tray.
+
+<br clear="right">
 
 ## One song leads to the next
 
@@ -113,7 +117,7 @@ hold one to see the original, or switch the dots off.
 
 ## Fill the screen. Now it is a stereo.
 
-![PhonL as a stereo with a tape in the deck](docs/stereo.png)
+![PhonL as a stereo: a knob turns through the mixtapes, and one goes into the deck and plays](docs/stereo.gif)
 
 On Windows and Mac, one key turns the pocket player into a full hi-fi, without missing a beat of the song. A tuning dial that
 follows the music and can be dragged, heavy knobs for volume and lists, a key for every page, and what plays next always in view.
