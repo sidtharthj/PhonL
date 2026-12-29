@@ -549,7 +549,7 @@ class LocalLibrary extends ChangeNotifier implements Library {
   /// All that a backup may set. It can come from anybody, so it must not reach, say, the search for newer versions.
   static bool _comesAlong(String key) =>
       key.startsWith('level_') ||
-      const ['skin', 'haptics', 'pixelArt', 'volume', 'onTop', 'searches', 'click', 'tapeSound'].contains(key);
+      const ['skin', 'haptics', 'pixelArt', 'volume', 'onTop', 'searches', 'click', 'tapeSound', 'showVideo', 'betterSound'].contains(key);
 
   @override
   String exportBackup() => jsonEncode({

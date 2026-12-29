@@ -92,6 +92,7 @@ class PlayerSnapshot {
     this.failure,
     this.ended = false,
     this.onDevice = false,
+    this.standIn,
   });
   final List<Track> queue;
   final int index;
@@ -109,6 +110,9 @@ class PlayerSnapshot {
 
   /// The current song plays from a file here, which a downloaded YouTube song does as well.
   final bool onDevice;
+
+  /// The upload that is heard instead of the current song's own, which YouTube does not play here.
+  final Track? standIn;
   Track? get current => index >= 0 && index < queue.length ? queue[index] : null;
 
   /// The current song needs YouTube's own player, with its picture in view.

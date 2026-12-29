@@ -15,6 +15,7 @@ import 'package:phonl/device/wheel_list.dart';
 import 'package:phonl/device/dithered_art.dart';
 import 'package:phonl/device/feedback.dart';
 import 'package:phonl/screens/app.dart';
+import 'package:phonl/youtube/stage_layout.dart';
 import 'package:phonl/screens/deck.dart';
 import 'package:phonl/screens/deck_view.dart';
 import 'package:phonl/screens/mixtapes.dart';
@@ -507,23 +508,27 @@ void main() {
   });
 
   testWidgets('YouTube\'s picture steps aside for the deck, and is not loaded again', (t) async {
-    final stage = FakeStage(), r = Rig(youtube: stage)..fill();
+    final r = Rig(youtube: FakeStage())..fill();
+    await r.library.setSetting(showVideo, true);
     final m = r.library.mixtapes.first;
     r.player.put(queue: m.sideA, index: 0, status: PlayerStatus.playing, label: sideTitle(m));
     r.app.openNowPlaying();
     await show(t, r);
-    expect((find.byKey(const ValueKey('picture')).evaluate().length, stage.seen), (1, true));
+    bool shown() => t.widget<StageView>(find.byType(StageView)).shown;
+    final page = t.state(find.byType(StageView));
+    expect(shown(), isTrue);
     r.app.deck.swap();
     await wait(t, 300);
-    expect((find.byKey(const ValueKey('picture')).evaluate().length, stage.seen), (0, false));
+    expect(shown(), isFalse);
     expect(find.byType(DeckView), findsOneWidget);
     await wait(t, 2500);
-    expect((find.byKey(const ValueKey('picture')).evaluate().length, stage.seen), (1, true));
+    expect((shown(), identical(t.state(find.byType(StageView)), page)), (true, true));
     expect(r.player.state.value.queue, m.sideB);
   });
 
   testWidgets('a small player full of video still says it is a tape, and can swap it', (t) async {
     final r = Rig(youtube: FakeStage())..fill();
+    await r.library.setSetting(showVideo, true);
     final m = r.library.mixtapes.first;
     r.player.put(queue: m.sideA, index: 0, status: PlayerStatus.playing, label: sideTitle(m));
     r.app.openNowPlaying();

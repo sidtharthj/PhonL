@@ -572,6 +572,8 @@ List<WheelRow> playingRows(App app, Track track) {
     if (on != null) WheelRow('Open the mixtape', glyph: Glyph.tape, chevron: true, onSelect: () => openTape(app, on.tape.id)),
     WheelRow('Queue',
         detail: s.queue.isEmpty ? 'Empty' : '${s.index + 1} of ${s.queue.length}', chevron: true, onSelect: () => openQueue(app)),
+    if (track.isYouTube && track == s.current && (app.downloads?.pathOf(track.id) == null || app.videoFile != null))
+      WheelRow('Video', detail: app.wantsVideo ? 'Shown' : 'Hidden', onSelect: app.toggleVideo),
     if (track.isYouTube && track.link != null) WheelRow('Open in YouTube', onSelect: () => openOnYouTube(app, track)),
     ...songActions(app, track),
     WheelRow('Shuffle', detail: s.shuffle ? 'On' : 'Off', onSelect: app.toggleShuffle),

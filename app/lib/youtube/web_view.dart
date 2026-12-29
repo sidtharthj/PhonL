@@ -14,6 +14,7 @@ import 'package:webview_all_windows/webview_all_windows.dart';
 
 import '../core/models.dart';
 import '../data/app_folder.dart';
+import 'film.dart';
 import 'player_page.dart';
 import 'youtube_stage.dart';
 
@@ -181,6 +182,46 @@ class SystemPlayerWeb implements PlayerWeb {
   Widget build() => WebViewWidget(controller: _view);
   @override
   Future<void> close() => _view.platform.closeWebViewSession();
+}
+
+/// A downloaded video, opened by itself. The browser wraps it in a page of its own making.
+class WebFilm implements Film {
+  WebViewController? _view;
+
+  @override
+  Future<void> open(String path) async {
+    final view = _view = await _newView(), there = Completer<void>();
+    await view.setBackgroundColor(const Color(0xFF000000));
+    await view.setNavigationDelegate(NavigationDelegate(
+      onPageFinished: (_) => there.isCompleted ? null : there.complete(),
+      onWebResourceError: (e) => there.isCompleted ? null : there.completeError(StateError(e.description)),
+    ));
+    await view.loadFile(path);
+    await there.future.timeout(const Duration(seconds: 15));
+  }
+
+  @override
+  Future<void> follow(Duration at, {required bool plays}) async => _view?.runJavaScript('''
+(() => {
+  const v = document.querySelector('video'), at = ${at.inMilliseconds / 1000}, plays = $plays;
+  if (!v) return;
+  v.muted = true; v.controls = false; v.loop = false;
+  v.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;pointer-events:none';
+  if (v.readyState < 1) return;
+  if (!v.seeking && at < v.duration && Math.abs(v.currentTime - at) > 0.25) v.currentTime = at;
+  if (plays && at < v.duration) { if (v.paused) v.play().catch(() => {}); } else if (!v.paused) v.pause();
+})()''');
+
+  @override
+  Widget build() => WebViewWidget(controller: _view!);
+
+  /// The widget lets go of it first.
+  @override
+  Future<void> close() async {
+    final view = _view;
+    _view = null;
+    if (view != null) await Future(view.platform.closeWebViewSession);
+  }
 }
 
 final _signInStart =

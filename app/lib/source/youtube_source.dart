@@ -18,9 +18,6 @@ bool isYouTubePage(Uri uri) =>
     uri.userInfo.isEmpty &&
     (uri.host == 'youtu.be' || uri.host == 'youtube.com' || uri.host.endsWith('.youtube.com'));
 
-/// Where YouTube keeps the sound and pictures themselves.
-bool isYouTubeMedia(Uri uri) => uri.isScheme('https') && uri.userInfo.isEmpty && uri.host.endsWith('.googlevideo.com');
-
 /// Finds YouTube songs, through youtube_explode_dart as published. When YouTube refuses to search, that is the answer: see [YouTubeGuard], which can only
 /// stop requests and never changes how one is made.
 class YouTubeSource implements MusicSource {
@@ -229,12 +226,9 @@ AppFailure youTubeTrouble(Object e) => switch (e) {
 /// not do that, so the first refusal is remembered and every later request of the same call is stopped
 /// before it leaves the device. It also asks nobody but YouTube, and stops reading an endless answer.
 class YouTubeGuard extends http.BaseClient {
-  YouTubeGuard(this._inner, {this.media = false});
+  YouTubeGuard(this._inner);
 
   final http.Client _inner;
-
-  /// Whether songs may be fetched as well, and not only pages. Of those, only sound gets through.
-  final bool media;
 
   /// The largest pages are about 2 MB.
   static const _maxAnswer = 24 * 1024 * 1024;
@@ -247,7 +241,6 @@ class YouTubeGuard extends http.BaseClient {
 
   static const _elsewhere =
       AppFailure(FailureKind.blocked, 'The answer did not come from YouTube itself, so it was not used.');
-  static const _notSound = AppFailure(FailureKind.blocked, 'YouTube sent something other than sound, so it was not used.');
   static const _tooLong = AppFailure(FailureKind.unknown, 'YouTube sent far too much, so the answer was not used.');
 
   /// Thrown as an Error because the package retries every Exception.
@@ -259,7 +252,7 @@ class YouTubeGuard extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     if (_refusal case final f?) _refuse(f);
-    if (!_isTheirs(request.url)) _refuse(_elsewhere);
+    if (!isYouTubePage(request.url)) _refuse(_elsewhere);
     final r = await _follow(request);
     final landed = r is http.BaseResponseWithUrl ? (r as http.BaseResponseWithUrl).url : request.url;
     if (landed.path.startsWith('/sorry/') ||
@@ -267,15 +260,10 @@ class YouTubeGuard extends http.BaseClient {
         landed.host.startsWith('accounts.')) {
       _refuse(_check);
     }
-    if (!_isTheirs(landed)) _refuse(_elsewhere);
+    if (!isYouTubePage(landed)) _refuse(_elsewhere);
     // About one video, not about this app.
     final aboutVideo = request.url.path == '/oembed' && r.statusCode != 429;
     if (const {401, 403, 429}.contains(r.statusCode) && !aboutVideo) _refuse(statusFailure('YouTube', r.statusCode));
-    if (isYouTubeMedia(landed)) {
-      final sound = r.headers['content-type']?.toLowerCase().startsWith('audio/') ?? false;
-      if (!sound && r.statusCode < 300 && request.method.toUpperCase() != 'HEAD') _refuse(_notSound);
-      return _copy(r, r.stream);
-    }
     final aboutPlaying = const {'/watch', '/youtubei/v1/player'}.contains(request.url.path);
     if (r.statusCode != 200 || !aboutPlaying) return _copy(r, _limited(r.stream));
     final bytes = await http.ByteStream(_limited(r.stream)).toBytes();
@@ -283,8 +271,6 @@ class YouTubeGuard extends http.BaseClient {
     if (RegExp(r'"playabilityStatus"\s*:\s*\{\s*"status"\s*:\s*"LOGIN_REQUIRED"').hasMatch(page)) _refuse(_check);
     return _copy(r, Stream.value(bytes));
   }
-
-  bool _isTheirs(Uri uri) => isYouTubePage(uri) || media && isYouTubeMedia(uri);
 
   /// Goes along when YouTube moved a page, but not to Google's check for robots. That one is a refusal, and a client
   /// that follows it is sent back and forth between the two.
@@ -300,7 +286,7 @@ class YouTubeGuard extends http.BaseClient {
         _refuse(_check);
       }
       final method = request.method.toUpperCase();
-      if (!_isTheirs(next) || method != 'GET' && !(method == 'HEAD' && isYouTubeMedia(next))) _refuse(_elsewhere);
+      if (!isYouTubePage(next) || method != 'GET') _refuse(_elsewhere);
       await r.stream.drain<void>().timeout(const Duration(seconds: 5), onTimeout: () {});
       r = await _inner.send(http.Request(method, next)
         ..followRedirects = false

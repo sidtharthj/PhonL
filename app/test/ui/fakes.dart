@@ -185,6 +185,11 @@ class FakePlayer implements Player {
     duration.value = state.value.current?.duration ?? Duration.zero;
   }
 
+  void emitStandIn(Track other) {
+    final s = state.value;
+    state.value = PlayerSnapshot(queue: s.queue, index: s.index, status: s.status, volume: s.volume, standIn: other);
+  }
+
   @override
   Future<void> playAll(List<Track> tracks, {int start = 0, String? label}) async =>
       put(queue: tracks, index: start, status: PlayerStatus.playing, label: label);

@@ -6,15 +6,18 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart' show getApplicationCacheDirectory;
 
 import 'audio/device_player.dart';
 import 'audio/just_audio_engine.dart';
 import 'audio/media_session.dart';
 import 'audio/routing_engine.dart';
 import 'bring/keys.dart';
+import 'bring/other_uploads.dart';
 import 'data/app_folder.dart';
 import 'data/downloads.dart';
 import 'data/local_library.dart';
+import 'data/songs_ahead.dart';
 import 'desktop/desktop_window.dart';
 import 'device/dithered_art.dart';
 import 'screens/app.dart';
@@ -25,8 +28,8 @@ import 'screens/update.dart';
 import 'update/installers.dart';
 import 'update/uninstall.dart';
 import 'update/updater.dart';
-import 'source/youtube_fetcher.dart';
 import 'source/youtube_source.dart';
+import 'source/yt_dlp.dart';
 import 'sync/google_sync.dart';
 import 'youtube/youtube_player.dart';
 
@@ -68,7 +71,17 @@ Updater? _updater() {
 Future<App> _composeWith(JustAudioEngine engine) async {
   final support = await appFolder();
   final lib = await LocalLibrary.open(dir: Directory(p.join(support.path, 'library')));
-  final downloads = await _downloads(Directory(p.join(support.path, 'downloads')));
+  final music = YouTubeSource(), others = OtherUploads(music);
+  final tool = systemYtDlp(() async => Directory(p.join((await appFolder()).path, 'tools')));
+  // The first song need not wait for it then. Without a connection the first song asks again.
+  tool?.prepare().ignore();
+  bool better() => lib.setting(betterSound, false);
+  // Android clears its folder for this when space runs out. On Windows it goes with the app.
+  final cache = Platform.isAndroid ? await getApplicationCacheDirectory() : support;
+  final ahead = tool == null
+      ? null
+      : SongsAhead(dir: Directory(p.join(cache.path, 'ahead')), fetcher: YtDlpFetcher(tool, better: better), better: better);
+  final downloads = ahead == null ? null : await _downloads(Directory(p.join(support.path, 'downloads')), ahead, others.of);
   final youtube = YouTubePlayer();
   final player = DevicePlayer(
     library: lib,
@@ -76,13 +89,16 @@ Future<App> _composeWith(JustAudioEngine engine) async {
     focus: await openSoundFocus(),
     onDuration: (t, d) => unawaited(lib.updateFileDuration(t.id, d)),
     downloaded: downloads?.pathOf,
+    another: others.of,
+    ahead: ahead,
+    wantsPicture: () => lib.setting(showVideo, false),
   );
   final sync = googleSync(lib, Directory(p.join(support.path, 'sync')));
   unawaited(sync?.start());
   unawaited(attachMediaSession(player));
   return App(
     library: lib,
-    music: YouTubeSource(),
+    music: music,
     downloads: downloads,
     player: player,
     system: const DeviceSystem(),
@@ -96,9 +112,9 @@ Future<App> _composeWith(JustAudioEngine engine) async {
 }
 
 /// Without them everything else still works, so trouble here must not keep the app from starting.
-Future<Downloads?> _downloads(Directory dir) async {
+Future<Downloads?> _downloads(Directory dir, SongFetcher fetcher, AnotherUpload another) async {
   try {
-    return await Downloads.open(dir: dir, fetcher: YouTubeFetcher());
+    return await Downloads.open(dir: dir, fetcher: fetcher, another: another);
   } catch (e) {
     debugPrint('Downloads are not available: $e');
     return null;

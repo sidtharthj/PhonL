@@ -18,7 +18,7 @@ import '../screens/now_playing.dart' show openQueue;
 import '../screens/queue.dart';
 import 'station.dart' show Derived;
 
-/// The cassette of a playing tape, or the cover. YouTube's own picture lies over this while there is one.
+/// The cassette of a playing tape, or the cover. YouTube's own picture takes its place for those who want to see it.
 class PictureDisplay extends StatelessWidget {
   const PictureDisplay({super.key, required this.app, this.joined = true});
   final App app;

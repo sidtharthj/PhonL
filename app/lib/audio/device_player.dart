@@ -7,8 +7,10 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleListener, AppLifecycleState, WidgetsBinding;
 
+import '../bring/other_uploads.dart' show AnotherUpload;
 import '../core/contracts.dart';
 import '../core/models.dart';
+import '../data/songs_ahead.dart' show Ahead;
 import 'engine.dart';
 
 /// Told when the engine finds the length of one of the user's own files.
@@ -18,6 +20,24 @@ typedef DurationFound = void Function(Track track, Duration duration);
 class _Entry {
   _Entry(this.track);
   Track track;
+
+  /// Another upload of the same song, once its own turned out not to play.
+  Track? standIn;
+
+  /// Uploads that did not play.
+  final tried = <String>{};
+
+  /// Whether it was opened once more after some trouble.
+  bool again = false;
+
+  /// Its sound alone was not to be had, so YouTube's own player plays it.
+  bool byYouTube = false;
+
+  void forget() {
+    standIn = null;
+    tried.clear();
+    again = byYouTube = false;
+  }
 }
 
 /// The app's [Player]. Every request to play something takes a new ticket number;
@@ -29,12 +49,18 @@ class DevicePlayer implements Player {
     SoundFocus focus = const NoFocus(),
     DurationFound? onDuration,
     String? Function(String trackId)? downloaded,
+    AnotherUpload? another,
+    Ahead? ahead,
+    bool Function()? wantsPicture,
     Random? random,
   })  : _library = library,
         _engine = engine,
         _focus = focus,
         _onDuration = onDuration,
         _downloaded = downloaded,
+        _another = another,
+        _ahead = ahead,
+        _wantsPicture = wantsPicture ?? (() => false),
         _random = random ?? Random() {
     _subs = [
       _engine.phases.listen(_onPhase),
@@ -44,6 +70,7 @@ class DevicePlayer implements Player {
     ];
     _onLifecycle(WidgetsBinding.instance.lifecycleState);
     _life = AppLifecycleListener(onStateChange: _onLifecycle);
+    if (_ahead != null) _library.addListener(_onPicture);
     _volume = _cleanVolume(_library.setting<double>('volume', 1));
     unawaited(_quietly(_engine.setVolume(_volume)));
     _restore();
@@ -59,8 +86,20 @@ class DevicePlayer implements Player {
   static const _stallLimit = Duration(seconds: 15);
   static const _openLimit = Duration(seconds: 30);
 
+  /// For the sound of a whole song to come. After that YouTube's player, which begins at once, is the better choice.
+  static const _soundLimit = Duration(seconds: 45);
+
   /// Longer than any wait that [onward] may ask for.
   static const _waitLimit = Duration(seconds: 10);
+  /// Before a song that had trouble is opened once more.
+  static const _breath = Duration(seconds: 3);
+
+  /// How many uploads of a song are tried before it counts as missing.
+  static const _uploads = 3;
+  static const _moment = Duration(milliseconds: 1500);
+
+  /// The system's own stop comes within this time of leaving. A phone that is busy takes a few seconds for it.
+  static const _leaving = Duration(seconds: 5);
   static const _recentAfter = Duration(seconds: 10);
   static const _saveEvery = Duration(seconds: 10);
   static const _maxSaved = 500;
@@ -75,6 +114,14 @@ class DevicePlayer implements Player {
 
   /// The path of a YouTube song that is kept on this device.
   final String? Function(String trackId)? _downloaded;
+  final AnotherUpload? _another;
+
+  /// Brings the sound of YouTube's songs, without their video. Null where there is no way to do that: there YouTube's
+  /// player plays them.
+  final Ahead? _ahead;
+
+  /// Whether YouTube's picture is to be seen, which a file does not have.
+  final bool Function() _wantsPicture;
   final Random _random;
   late final List<StreamSubscription<Object?>> _subs;
   late final AppLifecycleListener _life;
@@ -125,6 +172,15 @@ class DevicePlayer implements Player {
   /// The current song came up by itself or through next, so a missing one may be passed over.
   bool _maySkip = false;
 
+  /// The app is not on the screen.
+  bool _unseen = false;
+
+  /// Run for a moment after the other player was paused over there, and after the user left. When both do, it was the
+  /// system that paused it.
+  Timer? _pausedThere, _left;
+
+  List<Track> _wished = const [];
+
   /// What takes the place of the queue, while it is waited for, and the queue as it was then.
   ({Onward onward, Set<_Entry> queue})? _coming;
   Timer? _patience;
@@ -163,9 +219,30 @@ class DevicePlayer implements Player {
       failure: _failure,
       ended: _ended,
       onDevice: _current != null && !_remote,
+      standIn: _remote || _ahead != null ? _current?.standIn : null,
     );
     _runTicker();
+    _wish();
   }
+
+  /// Has the next song fetched once this one plays, so that it follows without a wait.
+  void _wish() {
+    final ahead = _ahead;
+    if (ahead == null || _status != PlayerStatus.playing) return;
+    final next = _picture || _loop == LoopMode.one
+        ? null
+        : _index + 1 < _queue.length
+            ? _queue[_index + 1]
+            : _loop == LoopMode.all
+                ? _queue.first
+                : null;
+    final wishes = [if (next != null && next.track.isYouTube && _fileOf(next) == null) next.standIn ?? next.track];
+    if (listEquals(wishes, _wished)) return;
+    ahead.want(_wished = wishes);
+  }
+
+  /// Whether a video is to be seen now. Nobody watches one while the app is out of sight.
+  bool get _picture => !_unseen && _wantsPicture();
 
   void _runTicker() {
     if (_want && _loaded) {
@@ -179,12 +256,37 @@ class DevicePlayer implements Player {
   /// Hidden also means minimised. An inactive window is only without the keyboard, still in view.
   void _onLifecycle(AppLifecycleState? s) {
     final seen = s == null || s == AppLifecycleState.resumed || s == AppLifecycleState.inactive;
+    _onSeen(s != AppLifecycleState.hidden && s != AppLifecycleState.paused);
     final tick = seen ? _tickSeen : _tickUnseen;
     if (tick == _tick) return;
     _tick = tick;
     _ticker?.cancel();
     _ticker = null;
     _runTicker();
+  }
+
+  void _onSeen(bool seen) {
+    if (_ahead == null || seen != _unseen) return;
+    _unseen = !seen;
+    _left?.cancel();
+    _left = null;
+    if (seen) return _onPicture();
+    if (_pausedThere != null) return _goOnAlone();
+    _left = Timer(_leaving, () => _left = null);
+  }
+
+  /// The system stopped YouTube's player because the user left. The sound alone does not need it.
+  void _goOnAlone() {
+    if (!_remote || _failure != null || _ended || _coming != null) return;
+    _current!.byYouTube = false;
+    _want = true;
+    unawaited(_reopen(_maySkip));
+  }
+
+  /// The video was asked for while only the sound plays.
+  void _onPicture() {
+    if (!_want || !_loaded || _remote || !(_current?.track.isYouTube ?? false) || !_picture) return;
+    if (_fileOf(_current!) == null) unawaited(_reopen(_maySkip));
   }
 
   // ---- Queue ----------------------------------------------------------------
@@ -323,10 +425,15 @@ class DevicePlayer implements Player {
     _ticket++;
     _coming = null;
     _patience?.cancel();
+    _pausedThere?.cancel();
+    _pausedThere = null;
     _want = _pending = _loaded = _buffering = _ended = false;
     _failure = null;
     _source = null;
     _index = index;
+    _current
+      ?..again = false
+      ..byYouTube = false;
     _resetTrack(at);
     unawaited(_quietly(_engine.pause()));
   }
@@ -364,7 +471,10 @@ class DevicePlayer implements Player {
     // The old track must not be heard while the new one is on its way.
     unawaited(_quietly(_engine.pause()));
     try {
-      final source = _source = reuse ?? _find(entry.track);
+      final source = _source = reuse ?? _find(entry);
+      if (reuse == null && source is RemoteSource && _ahead != null && !_picture && !entry.byYouTube) {
+        return await _awaitSound(entry, source.track);
+      }
       final length = await _engine.load(source, at: at).timeout(_openLimit);
       if (ticket != _ticket) return;
       _pending = false;
@@ -379,10 +489,95 @@ class DevicePlayer implements Player {
       await _playLoaded();
     } catch (e) {
       if (ticket != _ticket) return;
-      final failure = _asFailure(e);
-      if (_passOver(failure) case final going?) return going;
-      _fail(failure);
+      return _overcome(_asFailure(e));
     }
+  }
+
+  /// Shows the song as loading until its sound is here, which also keeps the system from putting the app to sleep.
+  Future<void> _awaitSound(_Entry entry, Track upload) async {
+    final ticket = _waitOn(), maySkip = _maySkip;
+    _source = null;
+    // What was wished for makes room.
+    _wished = const [];
+    try {
+      await _ahead!.get(upload).timeout(_soundLimit);
+      if (_ahead.pathOf(upload.id) == null) throw StateError('The file has gone again');
+    } catch (e) {
+      if (ticket != _ticket || _disposed) return;
+      debugPrint('Sound: $e');
+      final f = _asFailure(e);
+      // YouTube's player would not get through either.
+      if (_want && f.kind == FailureKind.offline && f.cause is! TimeoutException) return _overcome(f);
+      entry.byYouTube = true;
+    }
+    if (ticket != _ticket || _disposed) return;
+    return _reopen(maySkip);
+  }
+
+  /// Looks for a way to go on with the song before giving up on it. Each is tried a few times at most.
+  Future<void> _overcome(AppFailure f) {
+    final entry = _current!;
+    if (_remote && _want) {
+      if (f.kind == FailureKind.unavailable && _another != null && entry.tried.length < _uploads - 1) return _playAnother(entry, f);
+      // An answer that took too long would take as long again, and a refusal is not asked about twice.
+      final passes = f.kind == FailureKind.unknown || f.kind == FailureKind.offline && f.cause is! TimeoutException;
+      if (passes && !entry.again) return _onceMore(entry);
+    } else if (_want && entry.track.isYouTube && !entry.byYouTube && _fileOf(entry) != _downloaded?.call(entry.track.id)) {
+      // The sound that was fetched does not play.
+      entry.byYouTube = true;
+      return _reopen(_maySkip);
+    }
+    if (_passOver(f) case final going?) return going;
+    _fail(f);
+    return Future.value();
+  }
+
+  /// Shows the song as loading, and answers the ticket for what comes next.
+  int _waitOn() {
+    _pending = true;
+    _loaded = _buffering = false;
+    _failure = null;
+    unawaited(_quietly(_engine.pause()));
+    _emit();
+    return ++_ticket;
+  }
+
+  Future<void> _playAnother(_Entry entry, AppFailure f) async {
+    entry.tried.add((entry.standIn ?? entry.track).id);
+    final ticket = _waitOn(), maySkip = _maySkip;
+    Track? other;
+    try {
+      other = await _another!(entry.track, entry.tried).timeout(_openLimit);
+    } catch (e) {
+      debugPrint('Another upload: $e');
+    }
+    if (ticket != _ticket || _disposed) return;
+    entry.standIn = other;
+    entry.byYouTube = false;
+    if (other == null) {
+      _pending = false;
+      if (_passOver(f) case final going?) return going;
+      return _fail(f);
+    }
+    return _reopen(maySkip);
+  }
+
+  Future<void> _onceMore(_Entry entry) {
+    entry.again = true;
+    final ticket = _waitOn(), maySkip = _maySkip;
+    _patience?.cancel();
+    _patience = Timer(_breath, () {
+      if (ticket == _ticket && !_disposed) unawaited(_reopen(maySkip));
+    });
+    return Future.value();
+  }
+
+  Future<void> _reopen(bool maySkip) async {
+    _source = null;
+    if (_want) return _open(maySkip: maySkip);
+    // Paused meanwhile: it opens when play is pressed.
+    _pending = false;
+    _emit();
   }
 
   /// Goes on when the current song is not available. One is passed over, never two in a row, also when the queue
@@ -400,14 +595,22 @@ class DevicePlayer implements Player {
   bool get _remote {
     final t = _current?.track;
     if (t == null || !t.isYouTube) return false;
-    return _source == null ? _downloaded?.call(t.id) == null : _source is RemoteSource;
+    return _source == null ? _fileOf(_current!) == null : _source is RemoteSource;
+  }
+
+  String? _fileOf(_Entry entry) {
+    final t = entry.track;
+    if (!t.isYouTube) return _library.localPath(t.id);
+    final kept = _downloaded?.call(t.id);
+    return kept != null || _picture || entry.byYouTube ? kept : _ahead?.pathOf((entry.standIn ?? t).id);
   }
 
   /// Only downloads and files listed in the library are opened, never a path that came with a backup.
-  EngineSource _find(Track t) {
-    final path = t.isYouTube ? _downloaded?.call(t.id) : _library.localPath(t.id);
+  EngineSource _find(_Entry entry) {
+    final t = entry.track;
+    final path = _fileOf(entry);
     if (path != null) return FileSource(path);
-    if (t.isYouTube) return RemoteSource(t);
+    if (t.isYouTube) return RemoteSource(entry.standIn ?? t);
     // Without a path it came from another device or a backup.
     throw AppFailure(FailureKind.unavailable,
         t.link == null ? 'This song is a file on another device. Add it here under My files.' : 'This file has been moved or deleted.');
@@ -461,10 +664,8 @@ class DevicePlayer implements Player {
       // Nobody is listening: open it again when play is pressed.
       _loaded = false;
       _source = null;
-    } else if (_remote ? _passOver(failure) : null case final going?) {
-      unawaited(going);
     } else {
-      _fail(failure);
+      unawaited(_overcome(failure));
     }
   }
 
@@ -510,6 +711,7 @@ class DevicePlayer implements Player {
     if (_failure == null || _current == null) return;
     _want = true;
     _source = null;
+    _current!.forget();
     await _open();
   }
 
@@ -547,6 +749,14 @@ class DevicePlayer implements Player {
   /// is not told.
   void _onRemoteToggle() {
     _want = !_want;
+    if (_want) {
+      _pausedThere?.cancel();
+      _pausedThere = null;
+    } else if (_left != null) {
+      return _goOnAlone();
+    } else if (_ahead != null) {
+      _pausedThere = Timer(_moment, () => _pausedThere = null);
+    }
     _buffering = false;
     _stuckFor = Duration.zero;
     if (!_want) _saveSpot();
@@ -842,10 +1052,12 @@ class DevicePlayer implements Player {
     _disposed = true;
     _ticket++;
     _want = _loaded = _pending = false;
-    for (final t in [_ticker, _sleepTimer, _volumeSave, _queueSave, _patience]) {
+    for (final t in [_ticker, _sleepTimer, _volumeSave, _queueSave, _patience, _pausedThere, _left]) {
       t?.cancel();
     }
     _life.dispose();
+    if (_ahead != null) _library.removeListener(_onPicture);
+    _ahead?.close();
     for (final s in _subs) {
       unawaited(s.cancel());
     }

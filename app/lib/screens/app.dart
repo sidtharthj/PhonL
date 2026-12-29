@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 
 import '../bring/finder.dart';
+import '../bring/spotify_link.dart';
 import '../bring/wanted.dart';
 import '../core/contracts.dart';
 import '../core/models.dart';
@@ -92,8 +93,9 @@ class App {
     this.remover,
     this.accounts = const [],
     this.sync,
+    SpotifyLinks? spotify,
     WheelFeedback? feedback,
-  }) {
+  }) : spotify = spotify ?? SpotifyLinks() {
     nav = DeviceNav('Home', (_) => const HomeScreen());
     this.feedback = feedback ??
         DeviceFeedback(
@@ -105,6 +107,7 @@ class App {
     deck = TapeDeck(this);
     player.state.addListener(_onPlayer);
     downloads?.onNews = nav.say;
+    youtube?.wantsPress.addListener(_onWantsPress);
     _restoreBringing();
   }
 
@@ -131,6 +134,9 @@ class App {
 
   /// Where the user's own playlists can be read from. Empty when this build has no keys for it.
   final List<ListAccount> accounts;
+
+  /// Reads Spotify's public links.
+  final SpotifyLinks spotify;
 
   /// Keeps the library the same on the user's devices. Null when this build has no keys for it.
   final Sync? sync;
@@ -178,19 +184,42 @@ class App {
   late final WheelFeedback feedback;
   late final TapeDeck deck;
 
-  /// Whether YouTube's picture is wanted on the pocket player's screen. On Now playing it makes room for the deck
-  /// while the tape is being handled, and once the side has ended.
+  /// Whether the video is to be seen instead of the cover. Some systems start a song only when its picture is pressed.
+  bool get wantsVideo => library.setting(showVideo, false) || (youtube?.wantsPress.value ?? false);
+
+  /// The file with the video of the current song, when it was downloaded with it.
+  String? get videoFile {
+    final s = player.state.value, t = s.current;
+    return t == null || !t.isYouTube || !s.onDevice ? null : downloads?.videoOf(t.id);
+  }
+
+  /// Whether there is a picture that could be shown: YouTube's player's, or a downloaded one.
+  bool get hasPicture => stageShowing(youtube, player) || videoFile != null;
+
+  /// Whether the picture is on the pocket player's screen. It makes room for the deck while the tape is being
+  /// handled, and once the side has ended.
   bool get showsPicture =>
-      stageShowing(youtube, player) && !(nav.top.name == 'now' && (deck.motion.value != null || deck.ended));
+      wantsVideo && nav.top.name == 'now' && hasPicture && deck.motion.value == null && !deck.ended;
+
+  void toggleVideo() => attempt(() => library.setSetting(showVideo, !library.setting(showVideo, false)));
+
+  void _onWantsPress() {
+    if (youtube!.wantsPress.value) nav.say('This device wants you to press play on the video itself, once.');
+  }
 
   /// The skin being tried in settings, before it is chosen.
   final ValueNotifier<int?> trySkin = ValueNotifier(null);
 
   AppFailure? _shown;
+  Track? _toldStandIn;
 
   /// A failure is spelled out on Now playing. Anywhere else, say it in passing.
   void _onPlayer() {
-    final f = player.state.value.failure;
+    final s = player.state.value, f = s.failure;
+    if (s.standIn != _toldStandIn) {
+      _toldStandIn = s.standIn;
+      if (s.standIn != null) nav.say('YouTube does not play this upload here, so you hear another one of the same song.');
+    }
     if (f == null || identical(f, _shown)) {
       if (f == null) _shown = null;
       return;
@@ -216,10 +245,12 @@ class App {
       () => next ? player.playNext(t) : player.addToQueue(t),
       done: next ? 'Playing next.' : 'Added to the queue.');
 
-  void download(List<Track> songs) {
-    final n = downloads?.add(songs) ?? 0;
+  /// Only the sound, unless the user asks for the [video].
+  void download(List<Track> songs, {bool video = false}) {
+    final n = downloads?.add(songs, video: video) ?? 0, pause = downloads?.onBreak;
     nav.say(switch (n) {
       0 => 'Nothing to download. It is all here, or on its way.',
+      _ when pause != null => 'Added. The downloads go on by themselves at ${timeOfDay(pause.until)}.',
       1 => 'Downloading. You can go on meanwhile.',
       _ => 'Downloading $n songs, one after the other.',
     });
@@ -286,6 +317,7 @@ class App {
 
   void dispose() {
     player.state.removeListener(_onPlayer);
+    youtube?.wantsPress.removeListener(_onWantsPress);
     downloads?.onNews = null;
     bringing.value?.dispose();
     bringing.dispose();
@@ -340,6 +372,12 @@ Future<String> readSmallText(Stream<List<int>> bytes, {int max = 50 * 1024 * 102
     throw const AppFailure(FailureKind.storage, 'That file is not a PhonL backup.');
   }
 }
+
+/// The setting that shows the video in place of the cover.
+const showVideo = 'showVideo';
+
+/// The setting for better sound from YouTube, which takes about twice the space.
+const betterSound = 'betterSound';
 
 class AppScope extends InheritedWidget {
   const AppScope({super.key, required this.app, required super.child});

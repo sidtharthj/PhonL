@@ -27,6 +27,7 @@ import 'package:phonl/stereo/side_displays.dart';
 import 'package:phonl/stereo/station.dart';
 import 'package:phonl/stereo/stereo.dart';
 import 'package:phonl/stereo/stereo_layout.dart';
+import 'package:phonl/screens/app.dart';
 import 'package:phonl/youtube/stage_layout.dart';
 
 import '../ui/fakes.dart';
@@ -35,16 +36,9 @@ import '../ui/support.dart';
 import '../youtube/fake_stage.dart';
 import 'support.dart';
 
-/// Remembers everything it is told, and whether its picture was ever thrown away.
+/// Remembers whether its picture was ever thrown away.
 class WatchedStage extends FakeStage {
-  final told = <bool>[];
   int made = 0, gone = 0;
-  @override
-  set visible(bool v) {
-    told.add(v);
-    super.visible = v;
-  }
-
   @override
   Widget build(BuildContext context) => _Web(this);
 }
@@ -159,6 +153,7 @@ void main() {
 
     testWidgets('YouTube plays on whatever is open at ${size.width.round()}x${size.height.round()}', (t) async {
       final stage = WatchedStage(), r = rig(stage: stage, queue: youTubeSongs);
+      await r.library.setSetting(showVideo, true);
       await showBig(t, r, size: size);
       final box = t.getRect(picture);
       expect(box.width > 199.99 && box.height > 199.99, isTrue, reason: '$box');
@@ -172,13 +167,14 @@ void main() {
           expect(t.hitTestOnBinding(at).path.first.target, t.renderObject(picture), reason: e.title);
         }
       }
-      expect((stage.told.contains(false), stage.made, stage.gone), (false, 1, 0));
+      expect((stage.made, stage.gone), (1, 0));
       expect(t.takeException(), isNull);
     });
   }
 
   testWidgets('the picture is YouTube\'s, else the tape, else the cover, and in the same place', (t) async {
     final stage = FakeStage(), r = rig(stage: stage, queue: youTubeSongs);
+    await r.library.setSetting(showVideo, true);
     await showBig(t, r);
     expect(picture, findsOneWidget);
     final box = t.getRect(find.byType(StageView));
@@ -208,8 +204,7 @@ void main() {
       await settle(t);
       final list = t.state(find.byType(WheelList).last), pages = t.state(find.byType(DevicePages));
       final before = r.player.state.value, open = [...r.app.nav.pages];
-      expect((find.byType(DeviceShell).evaluate().length, stage.seen), (1, true));
-      stage.told.clear();
+      expect((find.byType(DeviceShell).evaluate().length, stage.made), (1, 1));
 
       // The window and the face need not change in the same frame, in either order.
       for (final windowFirst in const [true, false]) {
@@ -233,7 +228,7 @@ void main() {
       expect(r.app.nav.pages, open);
       expect(r.player.state.value, same(before));
       expect(r.player.calls, isEmpty);
-      expect((stage.told.contains(false), stage.made, stage.gone), (false, 1, 0));
+      expect((stage.made, stage.gone), (1, 0));
     });
 
     testWidgets('on Now playing: the wheel and the knob each get what is theirs', (t) async {

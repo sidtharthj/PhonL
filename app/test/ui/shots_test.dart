@@ -196,13 +196,14 @@ void main() {
     ('_915x412', Size(915, 412), 2.0),
     ('_1280x800', Size(1280, 800), 1.0),
   ]) {
-    for (final s in const ['now', 'liked']) {
+    for (final s in const ['now', 'video', 'liked']) {
       testWidgets('picture of YouTube on $s$name', (t) async {
         final r = Rig(youtube: FakeStage())..fill();
+        await r.library.setSetting(showVideo, s == 'video');
         r.player.put(queue: youTubeSongs, index: 1, status: PlayerStatus.playing, label: 'Search: hits');
         r.player.position.value = const Duration(seconds: 83);
         await show(t, r, size: size, dpr: dpr);
-        s == 'now' ? r.app.openNowPlaying() : await open('Liked songs', const LikedScreen())(t, r);
+        s != 'liked' ? r.app.openNowPlaying() : await open('Liked songs', const LikedScreen())(t, r);
         await settle(t);
         await shoot(t, 'yt_$s$name');
         expect(t.takeException(), isNull);

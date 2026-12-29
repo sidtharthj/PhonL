@@ -23,8 +23,8 @@ This data goes only between your device and Google. It is used for nothing but t
 ## Others the app talks to
 
 - **YouTube**, to search, to play and to download. Its player follows [Google's privacy policy](https://policies.google.com/privacy).
-- **GitHub**, to ask for a newer version. You can turn that off.
-- **Spotify**, only if you sign in there to read your playlists. That sign-in is not kept either.
+- **GitHub**, to ask for a newer version, which you can turn off, and on Windows and Android to fetch yt-dlp, the program that gets the sound.
+- **Spotify**, only if you open a Spotify link, or sign in there to read your playlists. That sign-in is not kept either.
 
 They see what any website sees, such as your internet address.
 

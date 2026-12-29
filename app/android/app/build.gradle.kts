@@ -36,6 +36,13 @@ android {
         versionName = flutter.versionName
     }
 
+    // yt-dlp is started as a program of its own, so its parts have to lie on the phone as files.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     signingConfigs {
         if (ownKey.isNotEmpty()) {
             create("release") {
@@ -51,6 +58,7 @@ android {
         release {
             // Without an own key, builds still work but only this computer can make updates for them.
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            proguardFiles("proguard-rules.pro")
         }
     }
 }
@@ -63,4 +71,9 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // yt-dlp, and the Python it runs on.
+    implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
 }

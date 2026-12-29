@@ -16,20 +16,29 @@ class FakeFetcher implements SongFetcher {
   final failures = <String, AppFailure>{};
   final gates = <String, Completer<void>>{};
   List<int> bytes = m4a;
+  bool offline = false;
 
   @override
   Future<void> fetch(String videoId, File to,
-      {required void Function(double done) onProgress, required bool Function() stopped}) async {
-    asked.add(videoId);
+      {required void Function(double done) onProgress, required bool Function() stopped, bool picture = false}) async {
+    asked.add(picture ? '$videoId picture' : videoId);
+    if (offline) throw const AppFailure(FailureKind.offline, 'No connection.');
     await to.writeAsBytes(bytes.sublist(0, 5));
     onProgress(0.5);
-    await gates[videoId]?.future;
+    await gates[asked.last]?.future;
     if (stopped()) return;
-    if (failures[videoId] case final f?) throw f;
+    if (failures[picture ? '$videoId picture' : videoId] case final f?) throw f;
     await to.writeAsBytes(bytes);
     onProgress(1);
   }
 }
+
+/// Without waiting, except after a refusal.
+DownloadPaces quick({Duration refused = const Duration(hours: 1), Duration offline = const Duration(hours: 1)}) =>
+    (start: Duration.zero, between: Duration.zero, refused: [refused], offline: [offline]);
+
+const refusal = AppFailure(FailureKind.rateLimited, 'Wait.');
+const missing = AppFailure(FailureKind.unavailable, 'Gone.');
 
 void main() {
   late Directory dir;
@@ -40,7 +49,8 @@ void main() {
   });
   tearDown(() => dir.delete(recursive: true));
 
-  Future<Downloads> open() => Downloads.open(dir: dir, fetcher: web);
+  Future<Downloads> open({DownloadPaces? paces, Future<Track?> Function(Track t, Set<String> not)? another}) =>
+      Downloads.open(dir: dir, fetcher: web, paces: paces ?? quick(), another: another);
 
   /// Until nothing is on its way.
   Future<void> rest(Downloads d) async {
@@ -58,7 +68,7 @@ void main() {
     expect(so(), isTrue);
   }
 
-  List<String> files() => [for (final f in dir.listSync()) if (!f.path.contains('index')) f.path];
+  List<String> files() => [for (final f in dir.listSync()) if (!f.path.contains('.json')) f.path];
 
   test('songs come one by one, are kept, and are still there the next time', () async {
     final d = await open(), news = <String>[];
@@ -113,6 +123,57 @@ void main() {
     await d.close();
   });
 
+  test('a video comes only when it is asked for, beside the sound', () async {
+    final d = await open()
+      ..add([song('a')])
+      ..add([song('b')], video: true);
+    await rest(d);
+    expect(web.asked, ['a', 'b', 'b picture']);
+    expect((d.videoOf('youtube:a'), d.videoOf('youtube:b') != null, files().length), (null, true, 3));
+    expect((d.add([song('a')]), d.add([song('b')], video: true)), (0, 0));
+
+    // Later, for a song that is here already. Giving that up keeps the song.
+    web.gates['a picture'] = Completer();
+    expect(d.add([song('a')], video: true), 1);
+    await until(() => d.progress > 0.5);
+    expect((d.stage(song('a')), d.pathOf('youtube:a') != null), (DownloadStage.running, true));
+    await d.remove(song('a'));
+    web.gates.remove('a picture')!.complete();
+    await rest(d);
+    expect((d.stage(song('a')), d.videoOf('youtube:a'), files().length), (DownloadStage.done, null, 3));
+
+    await d.remove(song('b'));
+    expect(files(), hasLength(1));
+    await d.close();
+  });
+
+  test('a video that is gone leaves the sound here', () async {
+    web.failures['a picture'] = missing;
+    final d = await open()
+      ..add([song('a')], video: true);
+    await rest(d);
+    expect((d.stage(song('a')), d.whyNot(song('a')), d.wantedVideo(song('a'))), (DownloadStage.done, missing, true));
+    web.failures.clear();
+    expect(d.add([song('a')], video: true), 1);
+    await rest(d);
+    expect((d.videoOf('youtube:a') != null, d.whyNot(song('a')), d.songs.length), (true, null, 1));
+    await d.close();
+  });
+
+  test('a video that is still to come is remembered', () async {
+    web.gates['a picture'] = Completer();
+    final d = await open()
+      ..add([song('a'), song('b')], video: true);
+    await until(() => d.progress > 0.5);
+    await d.close();
+    web.gates.remove('a picture')!.complete();
+    final again = await open();
+    expect(again.coming, [song('a'), song('b')]);
+    await rest(again);
+    expect((again.videoOf('youtube:a') != null, again.videoOf('youtube:b') != null, again.songs.length), (true, true, 2));
+    await again.close();
+  });
+
   test('one missing song does not hold up the others', () async {
     web.failures['a'] = const AppFailure(FailureKind.unavailable, 'Gone.');
     final d = await open(), news = <String>[];
@@ -128,12 +189,149 @@ void main() {
     await d.close();
   });
 
-  test('when YouTube refuses, the rest is not even asked for', () async {
-    web.failures['a'] = const AppFailure(FailureKind.rateLimited, 'Wait.');
+  test('when YouTube refuses, everything waits, and nothing is asked for meanwhile', () async {
+    web.failures['a'] = refusal;
+    final d = await open(), news = <String>[];
+    d
+      ..onNews = news.add
+      ..add([song('a'), song('b'), song('c')]);
+    await until(() => d.onBreak != null);
+    expect(d.add([song('d')]), 1);
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect([web.asked, d.failed, files()], [['a'], isEmpty, isEmpty]);
+    // The refused one goes last.
+    expect(d.coming, [song('b'), song('c'), song('a'), song('d')]);
+    expect(news.single, startsWith('Wait. The downloads go on by themselves at '));
+
+    web.failures.clear();
+    d.tryNow();
+    await rest(d);
+    expect([d.songs, d.onBreak], [hasLength(4), isNull]);
+    await d.close();
+  });
+
+  test('after the break it goes on by itself, and says so only once', () async {
+    web.failures['a'] = refusal;
+    final d = await open(paces: quick(refused: const Duration(milliseconds: 30))), news = <String>[];
+    d
+      ..onNews = news.add
+      ..add([song('a')]);
+    await until(() => web.asked.length == 3);
+    web.failures.clear();
+    await rest(d);
+    expect([d.songs, news], [[song('a')], [startsWith('Wait.'), 'The song is downloaded.']]);
+    await d.close();
+  });
+
+  test('a song that is refused every time counts as failed in the end', () async {
+    web.failures['a'] = refusal;
+    final d = await open(paces: quick(refused: const Duration(milliseconds: 5)))
+      ..add([song('a'), song('b')]);
+    await rest(d);
+    expect([d.failed, d.songs, web.asked.where((x) => x == 'a').length], [[song('a')], [song('b')], 6]);
+    await d.close();
+  });
+
+  test('without a connection a song is never given up', () async {
+    web.offline = true;
+    final d = await open(paces: quick(offline: const Duration(milliseconds: 5)))
+      ..add([song('a')]);
+    await until(() => web.asked.length > 10);
+    expect([d.failed, d.coming], [isEmpty, [song('a')]]);
+    web.offline = false;
+    await rest(d);
+    expect(d.songs, [song('a')]);
+    await d.close();
+  });
+
+  test('a full disk is no reason to wait', () async {
+    web.failures['a'] = const AppFailure(FailureKind.storage, 'Full.');
+    final d = await open()
+      ..add([song('a'), song('b')]);
+    await rest(d);
+    expect([web.asked, d.failed], [['a'], hasLength(2)]);
+    await d.close();
+  });
+
+  test('the row is there again the next time, and goes on', () async {
+    web.gates['a'] = Completer();
     final d = await open()
       ..add([song('a'), song('b'), song('c')]);
+    await until(() => d.progress == 0.5);
+    await d.remove(song('c'));
+    await d.close();
+    web.gates.remove('a')!.complete();
+
+    final again = await open();
+    expect(again.coming, [song('a'), song('b')]);
+    await rest(again);
+    expect(again.songs, [song('b'), song('a')]);
+    await again.close();
+
+    final third = await open();
+    expect([third.coming, third.songs], [isEmpty, hasLength(2)]);
+    await third.close();
+  });
+
+  test('starting the app again does not cut a break short', () async {
+    web.failures['a'] = refusal;
+    final d = await open()
+      ..add([song('a')]);
+    await until(() => d.onBreak != null);
+    await d.close();
+    web.failures.clear();
+
+    final again = await open();
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect([web.asked, again.coming], [['a'], [song('a')]]);
+    expect(again.onBreak!.until.difference(DateTime.now()).inMinutes, inInclusiveRange(58, 60));
+    again.tryNow();
+    await rest(again);
+    expect(again.songs, [song('a')]);
+    await again.close();
+  });
+
+  test('another upload takes the place of one that is gone, and is remembered', () async {
+    web.failures.addAll({'a': missing, 'a2': missing});
+    final asked = <Set<String>>[];
+    final d = await open(another: (t, not) async {
+      asked.add({...not});
+      return not.contains('youtube:a2') ? song('a3') : song('a2');
+    });
+    d.add([song('a')]);
     await rest(d);
-    expect([web.asked, d.failed, files()], [['a'], hasLength(3), isEmpty]);
+    expect(web.asked, ['a', 'a2', 'a3']);
+    expect(asked, [{'youtube:a'}, {'youtube:a', 'youtube:a2'}]);
+    expect([d.songs, d.from(song('a')), d.pathOf('youtube:a')], [[song('a')], song('a3'), isNotNull]);
+    await d.close();
+
+    final again = await open();
+    expect(again.from(song('a')), song('a3'));
+    await again.remove(song('a'));
+    expect(again.from(song('a')), isNull);
+    await again.close();
+  });
+
+  test('three uploads are enough, and none or no answer means the song is gone', () async {
+    web.failures.addAll({'a': missing, 'x1': missing, 'x2': missing, 'b': missing, 'c': missing});
+    var n = 0;
+    final d = await open(another: (t, _) async => switch (t.nativeId) {
+          'a' => song('x${++n}'),
+          'b' => null,
+          _ => throw const AppFailure(FailureKind.unknown, 'Odd.'),
+        });
+    d.add([song('a'), song('b'), song('c')]);
+    await rest(d);
+    expect([d.failed, web.asked], [[song('a'), song('b'), song('c')], ['a', 'x1', 'x2', 'b', 'c']]);
+    await d.close();
+  });
+
+  test('a refusal while looking for another upload is a refusal like any other', () async {
+    web.failures['a'] = missing;
+    final d = await open(another: (_, _) async => throw refusal)
+      ..add([song('a'), song('b')]);
+    await until(() => d.onBreak != null);
+    expect([web.asked, d.failed, d.coming], [['a'], isEmpty, [song('b'), song('a')]]);
     await d.close();
   });
 

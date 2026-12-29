@@ -24,7 +24,6 @@ class YouTubePlayer implements YouTubeStage, AudioEngine {
   /// A browser is large. It goes when no song has played for this long.
   static const restAfter = Duration(minutes: 3);
   static const _openLimit = Duration(seconds: 20);
-  static const _screenLimit = Duration(seconds: 1);
 
   /// Answers to our own commands arrive within this time.
   static const _echo = Duration(seconds: 2);
@@ -36,7 +35,7 @@ class YouTubePlayer implements YouTubeStage, AudioEngine {
   final _phases = StreamController<EnginePhase>.broadcast(sync: true);
   final _durations = StreamController<Duration>.broadcast(sync: true);
   final _errors = StreamController<Object>.broadcast(sync: true);
-  final _active = ValueNotifier(false);
+  final _active = ValueNotifier(false), _wantsPress = ValueNotifier(false);
 
   PlayerWeb? _web;
   Future<void>? _opening;
@@ -56,9 +55,6 @@ class YouTubePlayer implements YouTubeStage, AudioEngine {
   bool _settled = true;
   Timer? _echoing, _pausing, _rest;
 
-  bool _visible = false;
-  Completer<void>? _seen;
-
   Duration _spot = Duration.zero;
   bool _moving = false;
   final _since = Stopwatch();
@@ -67,6 +63,8 @@ class YouTubePlayer implements YouTubeStage, AudioEngine {
   AudioEngine get engine => this;
   @override
   ValueListenable<bool> get active => _active;
+  @override
+  ValueListenable<bool> get wantsPress => _wantsPress;
   @override
   Stream<EnginePhase> get phases => _phases.stream;
   @override
@@ -119,12 +117,7 @@ class YouTubePlayer implements YouTubeStage, AudioEngine {
     if (_cued case final c? when !c.isCompleted) c.completeError(_replaced);
     final cued = _cued = Completer<void>()..future.ignore();
     try {
-      if (!_active.value) {
-        _seen = Completer();
-        _active.value = true;
-      }
-      // YouTube must not be asked to play before the picture has its place.
-      await _seen?.future.timeout(_screenLimit, onTimeout: () {});
+      _active.value = true;
       await (_opening ??= _openWeb());
       if (gen != _gen) throw _replaced;
       _run('cue($gen, "$_id", ${_spot.inMilliseconds / 1000})');
@@ -163,16 +156,10 @@ class YouTubePlayer implements YouTubeStage, AudioEngine {
   Future<void> play() async {
     if (_id == null) return;
     final asked = ++_asked;
-    if (!_visible && _web != null) {
-      // Nothing may play out of sight. The song stays paused.
-      _phases.add(EnginePhase.idle);
-      return;
-    }
     if (_web == null) {
       _phases.add(EnginePhase.buffering);
       await _cue();
       if (asked != _asked) return;
-      if (!_visible) return _phases.add(EnginePhase.idle);
     }
     _rest?.cancel();
     if (_want && _state == _Yt.playing) return;
@@ -203,15 +190,6 @@ class YouTubePlayer implements YouTubeStage, AudioEngine {
   Future<void> setVolume(double v) async {
     _volume = v;
     _run('volume(${(v * 100).round()})');
-  }
-
-  @override
-  set visible(bool value) {
-    _visible = value;
-    if (value && _seen?.isCompleted == false) _seen!.complete();
-    if (value || !_want) return;
-    pause();
-    _phases.add(EnginePhase.idle);
   }
 
   void _run(String script) {
@@ -275,8 +253,9 @@ class YouTubePlayer implements YouTubeStage, AudioEngine {
       case 'error':
         _fail(youTubeFailure(e['c']));
       case 'blocked':
-        // The user can still press play on the picture.
-        if (_want) _stoppedThere();
+        if (!_want) return;
+        _wantsPress.value = true;
+        _stoppedThere();
       case 'state':
         if (e case {'s': final int s, 't': final num t, 'd': final num d} when _isTime(t) && _isTime(d)) {
           _onState(s, Duration(milliseconds: (t * 1000).round()), Duration(milliseconds: (d * 1000).round()));
@@ -302,13 +281,14 @@ class YouTubePlayer implements YouTubeStage, AudioEngine {
     switch (s) {
       case _Yt.playing:
         if (!_want) {
-          if (!_settled || !_visible) return _run('p.pauseVideo()');
+          if (!_settled) return _run('p.pauseVideo()');
           _want = true;
           _rest?.cancel();
           changed = true;
         } else {
           _settled = true;
         }
+        _wantsPress.value = false;
         _at(at, moving: at > _spot);
         if (length > Duration.zero) _durations.add(length);
         if (changed) _phases.add(EnginePhase.ready);

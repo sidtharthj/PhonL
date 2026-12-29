@@ -9,6 +9,7 @@ import 'package:phonl/bring/wanted.dart';
 import 'package:phonl/core/models.dart';
 import 'package:phonl/device/wheel_list.dart';
 import 'package:phonl/screens/bring.dart';
+import 'package:phonl/source/source_http.dart';
 import 'package:phonl/screens/mixtapes.dart';
 
 import 'fakes.dart';
@@ -112,11 +113,70 @@ void main() {
           for (final s in songs) if (q.contains(s.title)) s,
       ];
 
+  group('a long playlist from a Spotify link', () {
+    const place = (kind: 'playlist', id: '37i9dQZF1DXcBWIGoYBM5M');
+    final start = WantedList(title: 'Road trip', songs: [for (var i = 0; i < 100; i++) WantedSong(title: 'Song $i', artist: 'x')]);
+    final whole = WantedList(title: 'Road trip', songs: [for (var i = 0; i < 340; i++) WantedSong(title: 'Song $i', artist: 'x')]);
+
+    testWidgets('comes in whole after signing in', (t) async {
+      final account = FakeAccount(service: 'Spotify', code: null)..result = whole;
+      final r = Rig(accounts: [account]);
+      await show(t, r);
+      bringSpotify(r.app, place, start);
+      await settle(t);
+      expect(labels(t), ['Sign in for all songs', 'Take the first 100']);
+      await choose(t, r, 'Sign in for all songs');
+      account.asked!.complete(true);
+      await settle(t);
+      expect(r.app.bringing.value?.list, whole);
+      expect((title(r), r.app.nav.pages.length), ('Bringing in', 2));
+      r.app.bring(null);
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('of somebody else says what to do, and the first hundred can still be had', (t) async {
+      final account = FakeAccount(service: 'Spotify')
+        ..signedIn = true
+        ..failure = statusFailure('Spotify', 403);
+      final r = Rig(accounts: [account]);
+      await show(t, r);
+      bringSpotify(r.app, place, start);
+      await settle(t);
+      expect(find.text('Not your playlist'), findsOneWidget);
+      await choose(t, r, 'Take the first 100');
+      expect(r.app.bringing.value?.list, start);
+      r.app.bring(null);
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('without a sign-in in this build brings the beginning and says so', (t) async {
+      final r = Rig();
+      await show(t, r);
+      bringSpotify(r.app, place, start);
+      await settle(t);
+      expect(r.app.bringing.value?.list, start);
+      expect(r.app.nav.notice.value, contains('first 100 songs'));
+      r.app.bring(null);
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('a short one needs none of that', (t) async {
+      final r = Rig(accounts: [FakeAccount(service: 'Spotify')]);
+      await show(t, r);
+      final short = WantedList(title: 'Short', songs: start.songs.sublist(0, 20));
+      bringSpotify(r.app, place, short);
+      await settle(t);
+      expect(r.app.bringing.value?.list, short);
+      r.app.bring(null);
+      await t.pump(const Duration(seconds: 1));
+    });
+  });
+
   testWidgets('without keys no account is offered, only links, files and text', (t) async {
     final r = Rig();
     await show(t, r);
     await open(t, r);
-    expect(labels(t), ['YouTube link', 'From a file', 'Type or paste songs', 'How to get a file']);
+    expect(labels(t), ['From a link', 'From a file', 'Type or paste songs', 'How to get a file']);
     await choose(t, r, 'How to get a file');
     expect(find.textContaining('takeout.google.com'), findsOneWidget);
     r.app.input.menu();

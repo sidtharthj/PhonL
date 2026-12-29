@@ -18,7 +18,7 @@ import 'sync.dart';
 import 'uninstall.dart';
 import 'update.dart';
 
-const appVersion = '2.7.5';
+const appVersion = '2.8.0';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -44,6 +44,11 @@ class SettingsScreen extends StatelessWidget {
         WheelRow('Sound volume', chevron: true, onSelect: () => open('Sound volume', const SoundScreen())),
         if (app.system.hasHaptics) toggle('Vibration', 'haptics', true),
         toggle('Pixel covers', 'pixelArt', true),
+        if (app.downloads != null)
+          WheelRow('Sound from YouTube',
+              detail: lib.setting(betterSound, false) ? 'Better quality' : 'Smaller size',
+              onSelect: () => app.attempt(() => lib.setSetting(betterSound, !lib.setting(betterSound, false)))),
+        if (app.youtube != null) toggle('Video in place of the cover', showVideo, false),
         if (app.updates case final updates?)
           WheelRow('Updates',
               detail: updates.state.value.next == null ? null : '${updates.state.value.next!.version} is out',

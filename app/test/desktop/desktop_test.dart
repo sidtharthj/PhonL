@@ -257,13 +257,14 @@ void main() {
     expect(big(const Size(1920, 1080), full: true, was: null), isTrue);
   });
 
-  test('closing leaves the music on, except for YouTube', () {
+  test('closing leaves the music on, wherever it comes from', () {
     PlayerSnapshot now(PlayerStatus s, {String source = 'file', bool here = false}) =>
         PlayerSnapshot(status: s, queue: [song(1, 'x', 'y', 10, source: source)], index: 0, onDevice: here);
     expect(keepsPlaying(now(PlayerStatus.playing)), isTrue);
     expect(keepsPlaying(now(PlayerStatus.loading)), isTrue);
     expect(keepsPlaying(now(PlayerStatus.paused)), isFalse);
-    expect(keepsPlaying(now(PlayerStatus.playing, source: 'youtube')), isFalse);
+    expect(keepsPlaying(now(PlayerStatus.playing, source: 'youtube')), isTrue);
+    expect(keepsPlaying(now(PlayerStatus.paused, source: 'youtube')), isFalse);
     expect(keepsPlaying(now(PlayerStatus.playing, source: 'youtube', here: true)), isTrue);
     expect(keepsPlaying(const PlayerSnapshot()), isFalse);
   });

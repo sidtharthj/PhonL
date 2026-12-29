@@ -12,11 +12,12 @@ import 'package:phonl/audio/just_audio_engine.dart';
 import 'package:phonl/audio/media_session.dart';
 import 'package:phonl/core/contracts.dart';
 import 'package:phonl/core/models.dart';
+import 'package:phonl/data/songs_ahead.dart';
 
 import 'fakes.dart';
 
 class Rig {
-  Rig(this.time, {FakeLibrary? library}) : library = library ?? FakeLibrary() {
+  Rig(this.time, {FakeLibrary? library, this.another, this.ahead}) : library = library ?? FakeLibrary() {
     player = DevicePlayer(
       library: this.library,
       engine: engine,
@@ -24,10 +25,15 @@ class Rig {
       random: Random(7),
       onDuration: (t, d) => found[t.id] = d,
       downloaded: (id) => kept[id],
+      another: another == null ? null : (t, not) => another!(t, not),
+      ahead: ahead,
+      wantsPicture: () => this.library.setting('showVideo', false),
     );
     settle();
   }
   final FakeAsync time;
+  Future<Track?> Function(Track t, Set<String> not)? another;
+  final FakeAhead? ahead;
   final FakeLibrary library;
   final engine = FakeEngine();
   final focus = FakeFocus();
@@ -53,14 +59,43 @@ class Rig {
       go(() => player.playAll([for (final c in ids.split('')) track(c)], start: start, label: label));
 }
 
+/// Songs come when the test says so.
+class FakeAhead implements Ahead {
+  final here = <String>{}, asked = <String, Completer<String>>{};
+  var wanted = <String>[];
+
+  @override
+  String? pathOf(String trackId) => here.contains(trackId) ? 'ahead/$trackId' : null;
+  @override
+  void want(List<Track> tracks) => wanted = [for (final t in tracks) t.id];
+  @override
+  Future<String> get(Track t) => (asked[t.id] ??= Completer()).future;
+  @override
+  void close() {
+    closed = true;
+    [...asked.keys].forEach(refuse);
+  }
+
+  bool closed = false;
+
+  void refuse(String id, [AppFailure why = robot]) => asked.remove(id)!.completeError(why);
+
+  void bring(String id) {
+    here.add(id);
+    asked.remove(id)?.complete('ahead/$id');
+  }
+}
+
+const robot = AppFailure(FailureKind.needsVerification, 'Robot check.');
 const gone = AppFailure(FailureKind.unavailable, 'Gone.');
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  void check(String name, void Function(Rig r) body, {FakeLibrary Function()? library}) {
+  void check(String name, void Function(Rig r) body,
+      {FakeLibrary Function()? library, Future<Track?> Function(Track t, Set<String> not)? another}) {
     test(name, () => fakeAsync((time) {
-          final r = Rig(time, library: library?.call());
+          final r = Rig(time, library: library?.call(), another: another);
           body(r);
           r.go(r.player.dispose);
           expect(r.engine.disposed, isTrue);
@@ -80,6 +115,182 @@ void main() {
         expect(again.title, 'n900');
         again.go(again.player.dispose);
       }));
+
+  group('only the sound of YouTube songs', () {
+    void on(String name, void Function(Rig r, FakeAhead ahead) body, {Future<Track?> Function(Track t, Set<String> not)? another}) =>
+        test(name, () => fakeAsync((time) {
+              final ahead = FakeAhead(), r = Rig(time, ahead: ahead, another: another);
+              r.go(() => r.player.playAll([for (final c in ['a', 'b', 'c']) track('youtube:$c')]));
+              body(r, ahead);
+              r.go(r.player.dispose);
+              expect(ahead.closed, isTrue);
+              expect(time.pendingTimers, isEmpty);
+            }));
+    tearDown(() {
+      final binding = TestWidgetsFlutterBinding.instance;
+      if (binding.lifecycleState != AppLifecycleState.paused) return;
+      for (final s in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        binding.handleAppLifecycleStateChanged(s);
+      }
+    });
+    void screen(Rig r, {required bool off}) {
+      for (final s in off
+          ? [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]
+          : [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(s);
+      }
+      r.settle();
+    }
+
+    void video(Rig r, bool on) {
+      r.library.settings['showVideo'] = on;
+      r.library.notifyListeners();
+      r.settle();
+    }
+
+    on('YouTube\'s player is left alone, and the next song is fetched meanwhile', (r, ahead) {
+      expect((r.engine.heard, r.now.status, ahead.wanted), (null, PlayerStatus.loading, ahead.wanted));
+      expect(ahead.wanted, isEmpty);
+      ahead.bring('youtube:a');
+      r.settle();
+      expect((r.engine.heard, r.now.status, r.now.inYouTube), ('ahead/youtube:a', PlayerStatus.playing, false));
+      expect(ahead.wanted, ['youtube:b']);
+      ahead.bring('youtube:b');
+      r.wait(61);
+      expect((r.engine.heard, ahead.wanted.join()), ('ahead/youtube:b', 'youtube:c'));
+      ahead.bring('youtube:c');
+      r.go(r.player.next);
+      expect(ahead.wanted, isEmpty);
+      r.go(() => r.player.setLoop(LoopMode.all));
+      ahead.here.remove('youtube:a');
+      r.wait(1);
+      expect(r.engine.loads.every((l) => l.$1 is FileSource), isTrue);
+    });
+
+    on('out of sight it goes on, and the next one starts, also when it has to come first', (r, ahead) {
+      ahead.bring('youtube:a');
+      screen(r, off: true);
+      r.wait(61);
+      expect((r.title, r.now.status), ('youtube:b', PlayerStatus.loading));
+      ahead.bring('youtube:b');
+      r.settle();
+      expect(r.engine.heard, 'ahead/youtube:b');
+      screen(r, off: false);
+      expect(r.engine.heard, 'ahead/youtube:b');
+    });
+
+    on('refused, or too slow, YouTube\'s player plays it, and the sound is tried anew with the next', (r, ahead) {
+      ahead.refuse('youtube:a');
+      r.settle();
+      expect((r.engine.heard, r.now.inYouTube, r.now.failure), ('youtube:a', true, null));
+      r.go(r.player.next);
+      expect((r.engine.heard, r.now.status), (null, PlayerStatus.loading));
+      r.wait(46);
+      expect(r.engine.heard, 'youtube:b');
+    });
+
+    on('without a connection it is tried once more, and then says so', (r, ahead) {
+      const offline = AppFailure(FailureKind.offline, 'No connection.');
+      ahead.refuse('youtube:a', offline);
+      r.wait(4);
+      ahead.refuse('youtube:a', offline);
+      r.settle();
+      expect((r.now.status, r.now.failure, r.engine.loads.length), (PlayerStatus.failed, offline, 0));
+    });
+
+    on('a file that does not play makes way for YouTube\'s player', (r, ahead) {
+      r.engine.onLoad = (s) => s is FileSource ? Exception('damaged') : const Duration(seconds: 60);
+      ahead.bring('youtube:a');
+      r.settle();
+      expect((r.engine.heard, r.now.status), ('youtube:a', PlayerStatus.playing));
+    });
+
+    on('paused while it is on its way, it does not start by itself', (r, ahead) {
+      r.go(r.player.toggle);
+      ahead.bring('youtube:a');
+      r.settle();
+      expect((r.engine.heard, r.now.status), (null, PlayerStatus.paused));
+      r.go(r.player.toggle);
+      expect(r.engine.heard, 'ahead/youtube:a');
+    });
+
+    on('another song chosen meanwhile wins', (r, ahead) {
+      r.go(r.player.next);
+      ahead.bring('youtube:a');
+      r.settle();
+      expect((r.engine.heard, r.title), (null, 'youtube:b'));
+      ahead.bring('youtube:b');
+      r.settle();
+      expect(r.engine.heard, 'ahead/youtube:b');
+    });
+
+    on('an upload that is gone is replaced', another: (t, not) async => track('youtube:other'), (r, ahead) {
+      r.engine.onLoad = (s) => s is RemoteSource && s.track.id == 'youtube:a' ? gone : const Duration(seconds: 60);
+      ahead.refuse('youtube:a', gone);
+      r.settle();
+      ahead.bring('youtube:other');
+      r.settle();
+      expect((r.engine.heard, r.title, r.now.standIn?.id), ('ahead/youtube:other', 'youtube:a', 'youtube:other'));
+    });
+
+    on('who asks for the video gets it at the same spot, and nothing is fetched beside it', (r, ahead) {
+      ahead.bring('youtube:a');
+      r.wait(20.5);
+      video(r, true);
+      expect((r.engine.heard, r.engine.loads.last.$2.inSeconds, ahead.wanted.length), ('youtube:a', 20, 0));
+      r.go(r.player.next);
+      expect((r.engine.heard, ahead.asked.length), ('youtube:b', 0));
+      video(r, false);
+      r.go(r.player.next);
+      expect((r.engine.heard, ahead.asked.keys.single), (null, 'youtube:c'));
+    });
+
+    on('nobody watches a video out of sight, so the next song is only heard until the user is back', (r, ahead) {
+      video(r, true);
+      ahead.refuse('youtube:a');
+      r.go(() => r.player.jumpTo(0));
+      expect(r.engine.heard, 'youtube:a');
+      screen(r, off: true);
+      expect(r.engine.heard, 'youtube:a', reason: 'it plays on by itself');
+      ahead.bring('youtube:b');
+      r.wait(61);
+      expect(r.engine.heard, 'ahead/youtube:b');
+      screen(r, off: false);
+      expect(r.engine.heard, 'youtube:b');
+    });
+
+    for (final before in [true, false]) {
+      on('when the system stops YouTube\'s player ${before ? 'just before' : 'just after'} the user leaves, the sound goes on', (r, ahead) {
+        ahead.refuse('youtube:a');
+        r.wait(20.5);
+        void stop() {
+          r.engine
+            ..playing = false
+            ..phase(EnginePhase.idle);
+          r.settle();
+        }
+
+        if (before) stop();
+        screen(r, off: true);
+        if (!before) stop();
+        ahead.bring('youtube:a');
+        r.settle();
+        expect((r.engine.heard, r.now.status), ('ahead/youtube:a', PlayerStatus.playing));
+        expect(r.engine.loads.last.$2.inSeconds, 20);
+      });
+    }
+
+    on('what the user paused stays paused', (r, ahead) {
+      ahead.bring('youtube:a');
+      r.wait(5);
+      r.go(r.player.toggle);
+      r.wait(2);
+      screen(r, off: true);
+      expect((r.engine.heard, r.now.status), (null, PlayerStatus.paused));
+      r.go(r.player.toggle);
+      expect(r.engine.heard, 'ahead/youtube:a', reason: 'with the button in the notification');
+    });
+  });
 
   group('queue', () {
     check('starts idle and ignores buttons', (r) {
@@ -696,16 +907,96 @@ void main() {
       }
     });
 
-    check('an error is reported and nothing is opened again', (r) {
+    const lost = AppFailure(FailureKind.offline, 'No connection.');
+
+    check('after trouble it is opened once more where it was, and then the error is reported', (r) {
       remote(r);
       r.wait(20);
-      r.engine.fail(const AppFailure(FailureKind.offline, 'No connection.'));
+      r.engine.fail(lost);
       r.settle();
-      expect((r.now.status, r.now.failure?.message, r.engine.loads.length), (PlayerStatus.failed, 'No connection.', 1));
+      expect((r.now.status, r.engine.loads.length), (PlayerStatus.loading, 1));
+      r.wait(4);
+      expect((r.now.status, r.engine.loads.length), (PlayerStatus.playing, 2));
+      expect(r.engine.loads.last.$2.inSeconds, inInclusiveRange(19, 20));
+      r.engine.fail(lost);
+      r.wait(60);
+      expect((r.now.status, r.now.failure?.message, r.engine.loads.length), (PlayerStatus.failed, 'No connection.', 2));
       r.engine.onLoad = (_) => Exception('no');
       r.go(r.player.retry);
-      expect((r.now.status, r.engine.loads.length), (PlayerStatus.failed, 2));
+      r.wait(60);
+      expect((r.now.status, r.engine.loads.length), (PlayerStatus.failed, 4));
     });
+
+    check('a refusal and an answer that takes too long are not asked for again', (r) {
+      for (final f in [
+        const AppFailure(FailureKind.blocked, 'No.', 153),
+        const AppFailure(FailureKind.rateLimited, 'Wait.'),
+        AppFailure(FailureKind.offline, 'Slow.', TimeoutException('')),
+      ]) {
+        remote(r);
+        final loads = r.engine.loads.length;
+        r.engine.fail(f);
+        r.wait(30);
+        expect((r.now.status, r.engine.loads.length), (PlayerStatus.failed, loads));
+      }
+    });
+
+    check('paused during the breath, it opens only when play is pressed', (r) {
+      remote(r);
+      r.wait(5);
+      r.engine.fail(lost);
+      r.settle();
+      r.go(r.player.pause);
+      r.wait(10);
+      expect((r.now.status, r.engine.loads.length), (PlayerStatus.paused, 1));
+      r.go(r.player.toggle);
+      expect((r.now.status, r.engine.heard), (PlayerStatus.playing, 'youtube:v'));
+    });
+
+    check('another song chosen during the breath is left alone', (r) {
+      remote(r, 'youtube:v youtube:w');
+      r.engine.fail(lost);
+      r.settle();
+      r.go(r.player.next);
+      r.wait(10);
+      expect((r.title, r.engine.loads.length), ('youtube:w', 2));
+    });
+
+    check('another upload is heard when its own does not play here, and the song stays the song', (r) {
+      remote(r);
+      r.engine.fail(gone);
+      r.settle();
+      expect((r.title, r.now.status, r.engine.heard, r.now.standIn?.id), ('youtube:v', PlayerStatus.playing, 'youtube:other', 'youtube:other'));
+      expect(r.now.inYouTube, isTrue);
+      r.wait(12);
+      expect(r.library.recents, ['youtube:v']);
+    }, another: (t, not) async => track('youtube:other'));
+
+    check('three uploads are tried, then the song counts as missing', (r) {
+      remote(r);
+      for (var i = 0; i < 3; i++) {
+        r.engine.fail(gone);
+        r.settle();
+      }
+      expect([for (final l in r.engine.loads) (l.$1 as RemoteSource).track.id], ['youtube:v', 'youtube:n1', 'youtube:n2']);
+      expect((r.now.status, r.now.failure), (PlayerStatus.failed, gone));
+      r.go(r.player.retry);
+      expect(r.engine.heard, 'youtube:v');
+    }, another: (t, not) async => track('youtube:n${not.length}'));
+
+    for (final (what, answer) in [
+      ('none', (Track t, Set<String> n) async => null),
+      ('trouble', (Track t, Set<String> n) async => throw gone),
+      ('no answer', (Track t, Set<String> n) => Completer<Track?>().future),
+    ]) {
+      check('looking for another upload and getting $what: passed over as before', (r) {
+        remote(r, 'youtube:a youtube:b youtube:c');
+        r.go(r.player.next);
+        r.engine.fail(gone);
+        r.wait(31);
+        expect((r.title, r.now.status, r.now.standIn), ('youtube:c', PlayerStatus.playing, null));
+      }, another: answer);
+    }
 
     check('a YouTube song that may not play here is passed over, but not two, and not the chosen one', (r) {
       void refuse() {
@@ -1053,17 +1344,12 @@ void main() {
       h.detach();
     });
 
-    check('shows nothing for songs another player plays, and comes back for ours', (r) {
+    check('shows songs from YouTube like all the others', (r) {
       final h = MediaSessionHandler()..attach(r.player);
       r.go(() => r.player.playAll([track('youtube:v')]));
-      expect((h.mediaItem.value, h.playbackState.value.playing), (null, false));
+      expect((h.mediaItem.value!.title, h.playbackState.value.processingState.name), ('youtube:v', 'ready'));
       r.play('a');
       expect((h.mediaItem.value!.title, h.playbackState.value.playing), ('a', true));
-      r.go(() => r.player.playAll([track('youtube:v')]));
-      expect((h.playbackState.value.playing, h.playbackState.value.processingState.name), (false, 'idle'));
-      r.wait(20);
-      r.go(r.player.toggle);
-      expect(h.playbackState.value.processingState.name, 'idle');
       h.detach();
     });
 

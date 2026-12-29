@@ -112,9 +112,8 @@ bool isBigOnMac(Size now, {required bool fullScreen, required Size? pocket, requ
   return fullScreen || screens.any((s) => now.width >= s.width - 1 && now.height >= s.height * 0.93);
 }
 
-/// Whether closing the window should leave the music on. YouTube's player stops when it is hidden.
-bool keepsPlaying(PlayerSnapshot s) =>
-    (s.status == PlayerStatus.playing || s.status == PlayerStatus.loading) && !s.inYouTube;
+/// Whether closing the window should leave the music on.
+bool keepsPlaying(PlayerSnapshot s) => s.status == PlayerStatus.playing || s.status == PlayerStatus.loading;
 
 /// Version 2.1 started much larger and remembered that as 'windowPlace', which is left alone.
 const _placeKey = 'windowSpot';

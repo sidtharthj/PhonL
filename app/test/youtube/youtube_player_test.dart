@@ -64,7 +64,6 @@ class Rig {
       error = e;
     });
     time.flushMicrotasks();
-    player.visible = true;
     time.elapse(const Duration(seconds: 30));
     return error;
   }
@@ -158,20 +157,14 @@ void main() {
     expect(r.phases, [EnginePhase.completed]);
   });
 
-  check('hidden means paused, and it neither starts nor resumes there', (r) {
-    r.start();
-    r.player.visible = false;
-    expect(r.phases, [EnginePhase.idle]);
-    expect(r.web.scripts, ['p.pauseVideo()']);
-    r.web.state(2);
-    r.wait();
+  check('a browser that wants a press first says so, until the song plays', (r) {
+    expect(r.load(), isNull);
     r.player.play();
-    expect(r.phases, [EnginePhase.idle, EnginePhase.idle]);
-    r.web.state(1); // whatever the reason
-    expect(r.web.scripts, ['p.pauseVideo()', 'p.pauseVideo()']);
-    r.player.visible = true;
-    r.wait();
-    expect(r.web.scripts, hasLength(2), reason: 'the user presses play');
+    expect(r.player.wantsPress.value, isFalse);
+    r.web.tell('blocked');
+    expect(r.player.wantsPress.value, isTrue);
+    r.web.state(1);
+    expect(r.player.wantsPress.value, isFalse);
   });
 
   check('refusals at load are plain and take the picture away', (r) {
@@ -231,7 +224,6 @@ void main() {
     expect((r.web.closed, r.player.active.value), (true, false));
     r.player.play();
     r.time.flushMicrotasks();
-    r.player.visible = true;
     r.wait();
     expect(r.webs, hasLength(2));
     expect(r.web.scripts, contains(startsWith('cue(2, "abcdefghijk", 60')));
@@ -245,7 +237,6 @@ void main() {
     r.player.play();
     r.player.pause();
     r.time.flushMicrotasks();
-    r.player.visible = true;
     r.wait(5000);
     expect(r.web.scripts, isNot(contains('p.playVideo()')));
   });

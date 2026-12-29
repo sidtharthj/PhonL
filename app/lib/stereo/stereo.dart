@@ -15,6 +15,7 @@ import '../device/wheel_input.dart';
 import '../screens/app.dart';
 import '../screens/home.dart';
 import '../screens/now_playing.dart' show openSleep, repeats, turnRepeat;
+import '../youtube/file_picture.dart';
 import '../youtube/stage_layout.dart';
 import 'front_key.dart';
 import 'front_painter.dart';
@@ -128,16 +129,22 @@ class _Picture extends StatelessWidget {
     final stage = app.youtube;
     return LayoutBuilder(
       builder: (context, box) => ListenableBuilder(
-        listenable: Listenable.merge([stage?.active, app.player.state]),
-        builder: (context, _) => stage != null && stageShowing(stage, app.player)
-            ? StageView(
-                key: GlobalObjectKey(stage),
-                stage: stage,
-                spot: (frame: Offset.zero & box.biggest, docked: false, room: StageRoom.full),
-                player: app.player,
-                nav: app.nav,
+        listenable: Listenable.merge([stage?.active, stage?.wantsPress, app.player.state, app.library]),
+        builder: (context, _) {
+          final shown = app.wantsVideo;
+          return Stack(fit: StackFit.expand, children: [
+            if (stage != null && stageShowing(stage, app.player))
+              Positioned.fromRect(
+                key: const ValueKey('youtube'),
+                rect: shown ? Offset.zero & box.biggest : StageView.hiddenAt,
+                child: StageView(
+                    key: GlobalObjectKey(stage), label: 'YouTube player', shown: shown, child: stage.build(context)),
               )
-            : PictureDisplay(app: app, joined: joined),
+            else if (shown && app.videoFile != null)
+              StageView(label: 'Video', shown: true, child: FilePicture(path: app.videoFile!, player: app.player)),
+            if (!shown || !app.hasPicture) PictureDisplay(app: app, joined: joined),
+          ]);
+        },
       ),
     );
   }

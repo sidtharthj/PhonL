@@ -80,7 +80,7 @@ List<WheelRow> songActions(App app, Track t) {
     WheelRow(app.library.isLiked(t.id) ? 'Unlike' : 'Like',
         glyph: app.library.isLiked(t.id) ? Glyph.heart : null, onSelect: () => app.like(t)),
     WheelRow('Add to a mixtape', chevron: true, onSelect: () => app.nav.push<void>('Add to a mixtape', (_) => PickTape(track: t))),
-    ?downloadRow(app, t),
+    ...downloadRows(app, t),
     if (t.isYouTube)
       WheelRow('Similar songs',
           chevron: true,
@@ -104,6 +104,8 @@ class CreditScreen extends StatelessWidget {
     final app = AppScope.of(context), skin = SkinScope.of(context);
     final isFile = track.isFile;
     final link = track.link;
+    // Whose upload is really heard, when it is not the song's own.
+    final now = app.player.state.value, heard = app.downloads?.from(track) ?? (now.current == track ? now.standIn : null);
     final uri = link == null || isFile ? null : Uri.tryParse(link);
     final web = uri != null && (uri.scheme == 'https' || uri.scheme == 'http');
     Widget line(String what, String value) => Padding(
@@ -122,6 +124,7 @@ class CreditScreen extends StatelessWidget {
           if (track.album case final a?) line('Album', a),
           if (!isFile) line('From', 'YouTube'),
           if (link != null) line(isFile ? 'File' : 'Page', link),
+          if (heard != null) line('Sound from', [heard.artist, ?heard.link].join(', ')),
         ]),
       ),
       rows: [

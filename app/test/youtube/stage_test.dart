@@ -5,7 +5,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phonl/core/contracts.dart';
 import 'package:phonl/device/click_wheel.dart';
-import 'package:phonl/device/wheel_list.dart';
+import 'package:phonl/device/dithered_art.dart';
+import 'package:phonl/screens/app.dart';
+import 'package:phonl/screens/now_playing.dart';
 import 'package:phonl/screens/tracks.dart';
 import 'package:phonl/youtube/stage_layout.dart';
 
@@ -18,27 +20,87 @@ void main() {
   setUpAll(loadFonts);
   final picture = find.byKey(const ValueKey('picture'));
 
-  Rig rig(FakeStage stage) => Rig(youtube: stage)
+  Rig rig(FakeStage stage, {bool video = true}) => Rig(youtube: stage)
     ..fill()
+    ..library.setSetting(showVideo, video)
     ..player.put(queue: youTubeSongs, index: 0, status: PlayerStatus.playing, label: 'Search: hits');
+
+  StageView view(WidgetTester t) => t.widget(find.byType(StageView));
+  bool pressable(WidgetTester t, Offset at) => t.hitTestOnBinding(at).path.any((e) => e.target == t.renderObject(picture));
 
   test('a spot is either large enough or none', () {
     for (var w = 240.0; w < 1500; w += 37) {
       for (var h = 240.0; h < 1100; h += 41) {
         for (final text in const [1.0, 1.3, 1.5]) {
-          for (final now in const [true, false]) {
-            final screen = Size(w, h), scale = (w < h ? w : h) / 400;
-            final s = stageSpot(screen,
-                scale: scale.clamp(1, 1.7), strip: 34, text: TextScaler.linear(text), nowPlaying: now, shrink: h < 400 ? 0.8 : 1);
-            if (s == null) continue;
-            final real = (s.frame.deflate(stageFrame).size) * (h < 400 ? 0.8 : 1);
-            expect(real.width > 199.99 && real.height > 199.99, isTrue, reason: '$screen');
-            expect(s.frame.right <= w && s.frame.bottom <= h + 0.01 && s.frame.top >= 34, isTrue, reason: '$screen');
-            if (s.docked) expect(s.frame.top - 34, greaterThanOrEqualTo(132), reason: '$screen');
-          }
+          final screen = Size(w, h), scale = (w < h ? w : h) / 400;
+          final s = stageSpot(screen, scale: scale.clamp(1, 1.7), strip: 34, text: TextScaler.linear(text), shrink: h < 400 ? 0.8 : 1);
+          if (s == null) continue;
+          final real = (s.frame.deflate(stageFrame).size) * (h < 400 ? 0.8 : 1);
+          expect(real.width > 199.99 && real.height > 199.99, isTrue, reason: '$screen');
+          expect(s.frame.right <= w && s.frame.bottom <= h + 0.01 && s.frame.top >= 34, isTrue, reason: '$screen');
         }
       }
     }
+  });
+
+  testWidgets('without being asked for, the cover is shown and the song goes on behind it', (t) async {
+    final stage = FakeStage(), r = rig(stage, video: false);
+    await show(t, r);
+    final page = t.state(find.byType(StageView));
+    void behind(String where) {
+      expect((view(t).shown, identical(t.state(find.byType(StageView)), page)), (false, true), reason: where);
+      final box = t.getRect(picture);
+      for (final at in [box.center, box.topLeft + const Offset(9, 9), box.bottomRight - const Offset(9, 9)]) {
+        expect(pressable(t, at), isFalse, reason: where);
+      }
+    }
+
+    behind('Home');
+    r.app.openNowPlaying();
+    await settle(t);
+    behind('Now playing');
+    expect(find.byType(DitheredArt), findsWidgets);
+    unawaited(r.app.nav.push('Liked songs', (_) => const LikedScreen()));
+    await settle(t);
+    behind('Liked songs');
+    for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      t.binding.handleAppLifecycleStateChanged(s);
+    }
+    await settle(t);
+    behind('back from the background');
+    expect(r.player.calls, isEmpty);
+    expect(r.app.nav.notice.value, isNull);
+  });
+
+  testWidgets('the video can be asked for and sent away while the song plays', (t) async {
+    final stage = FakeStage(), r = rig(stage, video: false);
+    await show(t, r);
+    r.app.openNowPlaying();
+    await settle(t);
+    final page = t.state(find.byType(StageView));
+    for (final on in const [true, false]) {
+      final row = playingRows(r.app, youTubeSongs[0]).firstWhere((x) => x.label == 'Video');
+      expect(row.detail, on ? 'Hidden' : 'Shown');
+      row.onSelect!();
+      await settle(t);
+      expect((view(t).shown, identical(t.state(find.byType(StageView)), page)), (on, true));
+      expect(pressable(t, t.getCenter(picture)), on);
+    }
+    expect(r.player.calls, isEmpty);
+  });
+
+  testWidgets('a system that wants a press first gets the picture, until the song plays', (t) async {
+    final stage = FakeStage(), r = rig(stage, video: false);
+    await show(t, r);
+    r.app.openNowPlaying();
+    await settle(t);
+    stage.wantsPress.value = true;
+    await settle(t);
+    expect(view(t).shown, isTrue);
+    expect(r.app.nav.notice.value, contains('press play'));
+    stage.wantsPress.value = false;
+    await settle(t);
+    expect(view(t).shown, isFalse);
   });
 
   for (final size in const [Size(360, 640), Size(412, 915), Size(420, 800), Size(915, 412), Size(1280, 800), Size(1600, 1000)]) {
@@ -50,7 +112,7 @@ void main() {
         await settle(t);
         expect(t.takeException(), isNull);
         final box = t.getRect(picture);
-        expect(stage.seen, isTrue);
+        expect(view(t).shown, isTrue);
         expect(box.width > 199.99 && box.height > 199.99, isTrue, reason: '$box');
         for (final other in [find.text(youTubeSongs[0].title), find.bySemanticsLabel('Volume'), find.bySemanticsLabel('Like')]) {
           expect(t.getRect(other.first).overlaps(box), isFalse);
@@ -76,77 +138,20 @@ void main() {
     expect(title.top, greaterThanOrEqualTo(box.bottom));
     t.view.physicalSize = const Size(220, 390) * t.view.devicePixelRatio;
     await settle(t);
-    expect((stage.seen, picture.evaluate().length), (false, 0));
-    expect(r.app.nav.notice.value, 'YouTube needs a larger window to play.');
+    expect((view(t).shown, r.app.nav.notice.value), (false, null), reason: 'too small for the picture, and the song goes on');
+    expect(r.player.calls, isEmpty);
   });
 
-  testWidgets('started in a window that is too small, it says why nothing plays', (t) async {
-    final stage = FakeStage()..active.value = false, r = rig(stage);
-    r.player.put(status: PlayerStatus.paused);
-    await show(t, r, size: const Size(220, 390));
-    r.app.openNowPlaying();
-    await settle(t);
-    r.player.put(status: PlayerStatus.loading);
-    stage.active.value = true;
-    await t.pump();
-    await t.pump();
-    expect(r.app.nav.notice.value, 'YouTube needs a larger window to play.');
-    r.app.nav.hush();
-    // Asked for again, it has paused itself before the next picture is drawn.
-    r.player.put(status: PlayerStatus.paused);
-    await t.pump();
-    r.player
-      ..put(status: PlayerStatus.playing)
-      ..put(status: PlayerStatus.paused);
-    await t.pump();
-    expect(r.app.nav.notice.value, 'YouTube needs a larger window to play.');
-    await settle(t);
-  });
-
-  testWidgets('elsewhere it is docked, clear of the list, the notice and the page slide', (t) async {
+  testWidgets('everywhere but on Now playing the picture is out of the way', (t) async {
     final stage = FakeStage(), r = rig(stage);
     await show(t, r);
-    unawaited(r.app.nav.push('Liked songs', (_) => const LikedScreen()));
-    await t.pump(const Duration(milliseconds: 60));
-    expect(stage.seen, isTrue);
-    await settle(t);
-    r.app.nav.say('Added to the queue.');
-    await t.pump();
-    final box = t.getRect(picture);
-    expect(box.height, greaterThan(199.99));
-    expect(t.getRect(find.byType(WheelList).last).bottom, lessThanOrEqualTo(box.top));
-    expect(t.getRect(find.byType(WheelList).last).height, greaterThanOrEqualTo(3 * 44));
-    expect(t.getRect(find.text('Added to the queue.')).bottom, lessThan(box.top));
-  });
-
-  testWidgets('without room it is taken away, and the reason is said', (t) async {
-    final stage = FakeStage(), r = rig(stage);
-    await show(t, r, size: const Size(360, 640));
+    expect(view(t).shown, isFalse);
     r.app.openNowPlaying();
     await settle(t);
-    expect(stage.seen, isTrue);
+    expect(view(t).shown, isTrue);
     r.app.input.menu();
     await settle(t);
-    expect((stage.seen, picture.evaluate().length), (false, 0));
-    expect(r.app.nav.notice.value, 'YouTube pauses when its picture is hidden.');
-  });
-
-  testWidgets('hidden, minimised or behind a keyboard it is not visible', (t) async {
-    final stage = FakeStage(), r = rig(stage);
-    await show(t, r);
-    expect(stage.seen, isTrue);
-    for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden]) {
-      t.binding.handleAppLifecycleStateChanged(s);
-    }
-    expect(stage.seen, isFalse);
-    for (final s in [AppLifecycleState.inactive, AppLifecycleState.resumed]) {
-      t.binding.handleAppLifecycleStateChanged(s);
-    }
-    await settle(t);
-    expect(stage.seen, isTrue);
-    t.view.viewInsets = const FakeViewPadding(bottom: 500);
-    await settle(t);
-    expect(stage.seen, isFalse);
+    expect((view(t).shown, r.player.calls.length), (false, 0));
   });
 
   testWidgets('it leaves with the song', (t) async {
@@ -155,7 +160,7 @@ void main() {
     expect(picture, findsOneWidget);
     r.player.put(queue: [song(1, 'Mine', 'Me', 60, source: 'file')], index: 0);
     await settle(t);
-    expect((picture.evaluate().length, stage.seen), (0, false));
+    expect(picture, findsNothing);
   });
 
   testWidgets('it plays in every upright window from the smallest on, clear of the wheel', (t) async {
@@ -166,7 +171,7 @@ void main() {
       await settle(t);
       expect(t.takeException(), isNull, reason: '$size');
       final box = t.getRect(picture), wheel = t.getRect(find.byType(ClickWheel));
-      expect(stage.seen, isTrue, reason: '$size');
+      expect(view(t).shown, isTrue, reason: '$size');
       expect(box.width > 199.99 && box.height > 199.99, isTrue, reason: '$size $box');
       expect(wheel.top, greaterThan(box.bottom), reason: '$size');
       expect(wheel.bottom, lessThan(size.height), reason: '$size');
@@ -189,44 +194,18 @@ void main() {
     }
   });
 
-  testWidgets('a song that stopped for want of its picture goes on when that is back', (t) async {
-    final stage = FakeStage(), r = rig(stage);
-    await show(t, r, size: const Size(261, 408));
-    r.app.openNowPlaying();
-    await settle(t);
-    Future<void> leaveAndReturn() async {
-      r.app.input.menu();
-      await settle(t);
-      expect(stage.seen, isFalse);
-      // The real player pauses itself.
-      r.player.put(status: PlayerStatus.paused);
-      r.app.openNowPlaying();
-      await settle(t);
-      expect(stage.seen, isTrue);
-    }
-
-    await leaveAndReturn();
-    expect((r.player.state.value.status, r.player.calls.join(' ')), (PlayerStatus.playing, 'toggle'));
-    // Paused by hand, it stays paused.
-    r.player.put(status: PlayerStatus.paused);
-    await leaveAndReturn();
-    expect((r.player.state.value.status, r.player.calls.join(' ')), (PlayerStatus.paused, 'toggle'));
-  });
-
-  testWidgets('Google\'s page has the screen to itself, and the song goes on afterwards', (t) async {
+  testWidgets('Google\'s page has the screen to itself, and the song goes on', (t) async {
     final stage = FakeStage(), r = rig(stage);
     await show(t, r, size: const Size(412, 915));
-    expect(stage.seen, isTrue);
     await t.tap(find.text('YouTube account'));
     await settle(t);
     await t.tap(find.text('Sign in to YouTube'));
     await settle(t);
-    expect((stage.seen, find.text('Google').evaluate().length), (false, 1));
-    r.player.put(status: PlayerStatus.paused);
+    expect((view(t).shown, find.text('Google').evaluate().length), (false, 1));
     r.app.input.menu();
     r.app.input.menu();
     await settle(t);
-    expect((stage.seen, r.player.state.value.status), (true, PlayerStatus.playing));
+    expect((r.player.calls.length, r.player.state.value.status), (0, PlayerStatus.playing));
   });
 
   testWidgets('the account: refused, signed in, signed out', (t) async {

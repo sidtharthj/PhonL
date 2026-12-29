@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 
 import '../core/contracts.dart';
 import '../screens/app.dart' show App, AppScope, otherSide, sideName;
+import '../youtube/file_picture.dart';
 import '../youtube/stage_layout.dart';
 import '../youtube/youtube_stage.dart';
 import 'device_nav.dart';
@@ -31,13 +32,13 @@ class DotScreen extends StatelessWidget {
     // Not there yet on the start-up screen.
     final app = context.getInheritedWidgetOfExactType<AppScope>()?.app, stage = app?.youtube;
     return ListenableBuilder(
-      listenable: Listenable.merge([nav, stage?.active, player.state, app?.deck.motion]),
-      builder: (context, _) => _screen(context, stage, stageShowing(stage, player), app?.showsPicture ?? false),
+      listenable: Listenable.merge([nav, stage?.active, stage?.wantsPress, player.state, app?.deck.motion, app?.library]),
+      builder: (context, _) => _screen(context, stage, stageShowing(stage, player), app?.showsPicture ?? false, app?.videoFile),
     );
   }
 
-  /// The picture stays where it is in the tree while it is not [wanted], so that its page is not loaded again.
-  Widget _screen(BuildContext context, YouTubeStage? stage, bool showing, bool wanted) {
+  /// The picture stays in the tree while it is not [wanted], so that the song goes on.
+  Widget _screen(BuildContext context, YouTubeStage? stage, bool showing, bool wanted, String? file) {
     final skin = SkinScope.of(context);
     return ClipRRect(
       borderRadius: BorderRadius.circular(3),
@@ -48,20 +49,33 @@ class DotScreen extends StatelessWidget {
           final s = math.min(box.maxWidth / 400, box.maxHeight / 400).clamp(1.0, 1.7);
           final dpr = MediaQuery.devicePixelRatioOf(context);
           final text = MediaQuery.textScalerOf(context);
-          // Google's page needs all the room there is.
-          final spot = wanted && !nav.top.isWebPage
+          final spot = wanted
               ? stageSpot(
                   box.biggest,
                   scale: s,
                   strip: StatusStrip.heightFor(text),
                   text: text,
-                  nowPlaying: nav.top.name == 'now',
                   shrink: dpr / View.of(context).devicePixelRatio,
                 )
               : null;
-          final dock = spot != null && spot.docked ? spot.frame.height / s : 0.0;
+          final picture = stage != null && showing
+              ? Positioned.fromRect(
+                  key: const ValueKey('youtube'),
+                  rect: spot?.frame ?? StageView.hiddenAt,
+                  child: StageView(
+                      key: GlobalObjectKey(stage), label: 'YouTube player', shown: spot != null, child: stage.build(context)),
+                )
+              : file != null && spot != null
+                  ? Positioned.fromRect(
+                      key: const ValueKey('video'),
+                      rect: spot.frame,
+                      child: StageView(label: 'Video', shown: true, child: FilePicture(path: file, player: player)),
+                    )
+                  : null;
           return Stack(fit: StackFit.expand, children: [
+            if (picture != null && spot == null) ...[picture, ColoredBox(key: const ValueKey('cover'), color: skin.bg)],
             FittedBox(
+              key: const ValueKey('pages'),
               fit: BoxFit.fill,
               child: SizedBox(
                 width: box.maxWidth / s,
@@ -74,7 +88,7 @@ class DotScreen extends StatelessWidget {
                     Expanded(
                       child: StageScope(
                         spot: spot,
-                        height: spot == null || spot.docked ? 0 : spot.frame.height / s,
+                        height: spot == null ? 0 : spot.frame.height / s,
                         child: Stack(fit: StackFit.expand, children: [
                           // Keyed, like the picture below, to move to the stereo and back with all that is in it.
                           DevicePages(key: GlobalObjectKey(nav), nav: nav),
@@ -83,19 +97,13 @@ class DotScreen extends StatelessWidget {
                         ]),
                       ),
                     ),
-                    SizedBox(height: dock),
                   ]),
                 ),
               ),
             ),
             IgnorePointer(child: RepaintBoundary(child: CustomPaint(painter: GlassPainter(skin, dpr)))),
             // Outside the enlarged content and above the glass, so that nothing is ever drawn over it.
-            if (stage != null && showing)
-              Positioned.fromRect(
-                key: const ValueKey('youtube'),
-                rect: spot?.frame ?? Rect.zero,
-                child: StageView(key: GlobalObjectKey(stage), stage: stage, spot: spot, player: player, nav: nav),
-              ),
+            if (picture != null && spot != null) picture,
           ]);
         }),
       ),

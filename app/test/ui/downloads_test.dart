@@ -11,7 +11,7 @@ import 'package:phonl/screens/files.dart';
 import 'package:phonl/screens/mixtapes.dart';
 import 'package:phonl/screens/tracks.dart';
 
-import '../data/downloads_test.dart' show FakeFetcher;
+import '../data/downloads_test.dart' show FakeFetcher, quick;
 import 'fakes.dart';
 import 'support.dart';
 import 'sync_test.dart' show choose, labels;
@@ -25,7 +25,7 @@ void main() {
     web = FakeFetcher();
     final downloads = (await t.runAsync(() async {
       final dir = await Directory.systemTemp.createTemp('phonl_ui');
-      return Downloads.open(dir: dir, fetcher: web);
+      return Downloads.open(dir: dir, fetcher: web, paces: quick());
     }))!;
     final r = Rig(downloads: downloads)..fill();
     await show(t, r);
@@ -73,19 +73,40 @@ void main() {
     expect(labels(t), contains('Download'));
   });
 
-  testWidgets('a refusal is said, and the song can be tried again', (t) async {
+  testWidgets('the video comes only by an option of its own, below the usual one', (t) async {
+    final r = await open(t), song = songs[0], d = r.app.downloads!;
+    openSongOptions(r.app, song);
+    await settle(t);
+    final all = labels(t);
+    expect(all.indexOf('Download with video'), all.indexOf('Download') + 1);
+    await choose(t, 'Download');
+    await rest(t, r);
+    expect(web.asked, [song.nativeId]);
+    expect(labels(t), containsAll(['Remove download', 'Download the video too']));
+    await choose(t, 'Download the video too');
+    await rest(t, r);
+    expect(web.asked.last, '${song.nativeId} picture');
+    expect(d.videoOf(song.id), isNotNull);
+    expect(labels(t), isNot(contains('Download the video too')));
+  });
+
+  testWidgets('a refusal is said, and the songs wait or are tried at once', (t) async {
     final r = await open(t), song = songs[0];
     web.failures[song.nativeId] = const AppFailure(FailureKind.rateLimited, 'YouTube is getting too many requests.');
     r.app.download([song, songs[1]]);
-    await rest(t, r);
-    expect(r.app.nav.notice.value.toString(), contains('too many requests'));
+    await until(t, () => r.app.downloads!.onBreak != null);
+    expect(r.app.nav.notice.value.toString(), allOf(contains('too many requests'), contains('go on by themselves')));
+    r.app.download([songs[2]]);
+    expect(r.app.nav.notice.value.toString(), contains('Added.'));
     unawaited(r.app.nav.push<void>('My files', (_) => const FilesScreen()));
     await settle(t);
     await choose(t, 'Downloads');
+    await shoot(t, 'downloads-break');
     web.failures.clear();
-    await choose(t, 'Try all again');
+    await choose(t, 'Try now');
     await rest(t, r);
-    expect(r.app.downloads!.songs, hasLength(2));
+    expect(r.app.downloads!.songs, hasLength(3));
+    expect(labels(t), isNot(contains('Try now')));
   });
 
   testWidgets('a mixtape comes as a whole, and then offers it no more', (t) async {
@@ -96,6 +117,19 @@ void main() {
     await rest(t, r);
     expect(r.app.downloads!.songs, [songs[5]]);
     expect(labels(t), isNot(contains('Download the mixtape')));
+  });
+
+  testWidgets('another upload that is heard instead is said, and credited', (t) async {
+    final r = Rig()..fill();
+    await show(t, r);
+    r.app.play([songs[0]], 0);
+    r.player.emitStandIn(songs[1]);
+    await settle(t);
+    expect(r.app.nav.notice.value.toString(), contains('another one of the same song'));
+    unawaited(r.app.nav.push<void>('Credit', (_) => CreditScreen(track: songs[0])));
+    await settle(t);
+    expect(find.textContaining(songs[1].artist), findsWidgets);
+    expect(find.text('Sound from'), findsOneWidget);
   });
 
   testWidgets('without the means to, nothing offers a download', (t) async {

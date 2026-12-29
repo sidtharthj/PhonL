@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 
+import '../bring/spotify_link.dart';
 import '../core/models.dart';
 import '../data/codec.dart' show cleanText;
 import '../device/pixel.dart';
@@ -13,6 +14,7 @@ import '../device/skin.dart';
 import '../device/wheel_list.dart';
 import '../source/source_http.dart';
 import 'app.dart';
+import 'bring.dart' show bringSpotify;
 import 'mixtapes.dart';
 import 'tracks.dart';
 
@@ -149,6 +151,11 @@ class _SearchScreenState extends State<SearchScreen> {
 
   void _openLink(String link) {
     final app = AppScope.of(context), uri = parseLink(link);
+    if (SpotifyLinks.placeOf(link) case final place? when widget.target == null) {
+      app.nav.say('Reading it on Spotify.');
+      app.attempt(() async => bringSpotify(app, place, await app.spotify.open(place)));
+      return;
+    }
     if (uri == null || !app.music.ownsLink(uri)) return app.nav.say('That is not a YouTube link.');
     app.nav.push<void>(
         'From link',

@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import '../bring/finder.dart';
 import '../bring/list_files.dart';
 import '../bring/match.dart';
+import '../bring/spotify_link.dart';
 import '../bring/wanted.dart';
 import '../core/models.dart';
 import '../device/device_nav.dart';
@@ -33,6 +34,20 @@ void bringIn(App app, WantedList list) {
   app.nav.push<void>('Bringing in', (_) => const FinderScreen(), name: 'finder');
 }
 
+/// From a public link, which shows only the beginning of a long playlist. The rest takes the user's account.
+void bringSpotify(App app, SpotifyPlace place, WantedList list) {
+  final account = app.accounts.where((a) => a.service == 'Spotify').firstOrNull;
+  if (place.kind != 'playlist' || list.songs.length + list.leftOut < SpotifyLinks.most) return bringIn(app, list);
+  if (account != null) {
+    app.nav.push<void>('Long playlist', (_) => AccountListsScreen(account: account, whole: (id: place.id, start: list)));
+    return;
+  }
+  bringIn(app, list);
+  if (app.bringing.value?.list == list) {
+    app.nav.say('Spotify shows only the first ${SpotifyLinks.most} songs of a link. For more, see How to get a file.');
+  }
+}
+
 /// The link to the playlist a song was opened from. People copy the address while a song of it plays.
 String wholeList(String link) {
   final uri = parseLink(link), list = uri?.queryParameters['list'];
@@ -50,23 +65,29 @@ class _BringScreenState extends State<BringScreen> {
   bool _reading = false;
 
   Future<void> _link(App app) async {
+    ({SpotifyPlace place, WantedList list})? spotify;
     final link = await TextEntry.open(
       app,
-      'YouTube link',
+      'Playlist link',
       TextEntry(
-        hint: 'Paste a playlist link',
-        help: 'The playlist has to be public or unlisted.',
+        hint: 'Paste a YouTube or Spotify link',
+        help: 'The playlist has to be public. On YouTube, unlisted will do.',
         maxLength: 500,
         done: 'Open it',
         check: (s) async {
+          if (SpotifyLinks.placeOf(s) case final place?) {
+            spotify = (place: place, list: await app.spotify.open(place));
+            return;
+          }
           final uri = parseLink(s);
           if (uri == null || !app.music.ownsLink(uri)) {
-            throw const AppFailure(FailureKind.badLink, 'That is not a YouTube link.');
+            throw const AppFailure(FailureKind.badLink, 'That is not a link to YouTube, or to a playlist on Spotify.');
           }
         },
       ),
     );
     if (link == null) return;
+    if (spotify case final s?) return bringSpotify(app, s.place, s.list);
     app.nav.push<void>(
         'From link',
         (_) => LoadedTracks(
@@ -128,7 +149,7 @@ class _BringScreenState extends State<BringScreen> {
                 sub: 'Sign in with your account',
                 chevron: true,
                 onSelect: () => app.nav.push<void>(a.service, (_) => AccountListsScreen(account: a))),
-          WheelRow('YouTube link', sub: 'A public or unlisted playlist', chevron: true, onSelect: () => _link(app)),
+          WheelRow('From a link', sub: 'A playlist on YouTube or Spotify', chevron: true, onSelect: () => _link(app)),
           WheelRow(_reading ? 'Reading the file' : 'From a file',
               sub: 'Google Takeout, Spotify data, CSV or text', chevron: true, onSelect: () => _file(app)),
           WheelRow('Type or paste songs', sub: 'One on each line', chevron: true, onSelect: () => _typed(app)),
@@ -159,7 +180,9 @@ class FileHelpScreen extends StatelessWidget {
       header: Padding(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          part('Spotify, now', 'A site such as tunemymusic.com or exportify.net saves your playlists as a CSV file. You sign in to Spotify there, so it is up to you whether you trust the site.'),
+          part('Spotify, up to 100 songs', 'No file is needed: copy the link of a public playlist and choose From a link.'),
+          part('Spotify, all songs', 'Your own playlists come in whole, however long, when you sign in under Your Spotify playlists. For somebody else\'s, add the songs to a new playlist of your own first.'),
+          part('Spotify, without signing in here', 'A site such as tunemymusic.com or exportify.net saves your playlists as a CSV file. You sign in to Spotify there, so it is up to you whether you trust the site.'),
           part('Spotify, in a few days', 'On your account page at spotify.com, under Privacy, ask for your account data. It comes as a zip file.'),
           part('YouTube', 'Go to takeout.google.com and choose only YouTube, and there only playlists. Google sends you a zip file, usually within minutes.'),
           part('Anything else', 'A CSV file with a column for the title and one for the artist, an M3U list, or a text file with one song on each line.'),
@@ -191,11 +214,14 @@ class FileListsScreen extends StatelessWidget {
 
 /// Signing in, and then the playlists of that account.
 class AccountListsScreen extends StatefulWidget {
-  const AccountListsScreen({super.key, required this.account, this.onlySignIn = false});
+  const AccountListsScreen({super.key, required this.account, this.onlySignIn = false, this.whole});
   final ListAccount account;
 
   /// For the search only: closes once somebody is signed in.
   final bool onlySignIn;
+
+  /// For all of one playlist, of which [WantedList] start is here already.
+  final ({String id, WantedList start})? whole;
   @override
   State<AccountListsScreen> createState() => _AccountListsScreenState();
 }
@@ -245,6 +271,10 @@ class _AccountListsScreenState extends State<AccountListsScreen> {
 
   Future<void> _load() async {
     if (!mounted) return;
+    if (widget.whole case final w?) {
+      setState(() => _busy = _error = null);
+      return _open(AccountList(id: w.id, title: w.start.title));
+    }
     setState(() {
       _error = null;
       _busy = 'Getting your playlists.';
@@ -284,16 +314,21 @@ class _AccountListsScreenState extends State<AccountListsScreen> {
       final songs = await _account.songs(l, progress: say);
       if (!mounted) return;
       setState(() => _busy = null);
-      if (PageScope.of(context).active || _app.bringing.value != null) return bringIn(_app, songs);
+      if (PageScope.of(context).active || _app.bringing.value != null) return _take(songs);
       // Something else is open on top by now, and stays there.
       _app.bring(songs);
       _app.nav.say('${l.title} is here. It waits under Mixtapes.');
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = null);
-      if (!_account.signedIn) return _failed(e);
+      if (!_account.signedIn || widget.whole != null) return _failed(e);
       _app.nav.say(plain(e));
     }
+  }
+
+  void _take(WantedList songs) {
+    if (widget.whole != null && PageScope.of(context).active) _app.nav.pop();
+    bringIn(_app, songs);
   }
 
   Future<void> _signOut() async {
@@ -319,12 +354,30 @@ class _AccountListsScreenState extends State<AccountListsScreen> {
     if (_busy case final what?) {
       return WheelList(key: const ValueKey('busy'), header: MessagePanel(busy: true, title: 'One moment', text: what), rows: const []);
     }
+    final start = widget.whole?.start;
+    final first = [
+      if (start != null) WheelRow('Take the first ${start.songs.length}', chevron: true, onSelect: () => _take(start)),
+    ];
     if (_error case final e?) {
+      // Spotify's words for a playlist of somebody else.
+      if (start != null && e is AppFailure && (e.message == statusFailure(name, 403).message || e.message == statusFailure(name, 404).message)) {
+        return WheelList(
+          key: const ValueKey('not yours'),
+          header: MessagePanel(
+            glyph: Glyph.warn,
+            title: 'Not your playlist',
+            text: 'Spotify gives all the songs only to whoever made the playlist. In Spotify, add its songs to a new playlist '
+                'of your own. Then come back and paste the link of that one.',
+          ),
+          rows: first,
+        );
+      }
       return ErrorList(
         key: const ValueKey('error'),
         error: e,
         retry: _account.signedIn ? _load : _signIn,
         more: [
+          ...first,
           if (_account.service == 'Spotify')
             WheelRow('Without signing in',
                 sub: 'For any Spotify account',
@@ -338,11 +391,11 @@ class _AccountListsScreenState extends State<AccountListsScreen> {
       return WheelList(
         key: const ValueKey('start'),
         header: MessagePanel(
-          title: 'Your $name playlists',
-          text: 'You sign in on ${name == 'YouTube' ? 'Google' : name}\'s own page and allow PhonL to read your playlists. It cannot change anything, '
+          title: start == null ? 'Your $name playlists' : start.title,
+          text: '${start == null ? '' : 'A link shows only the first ${SpotifyLinks.most} songs. For all of them, sign in to the account the playlist is from. '}You sign in on ${name == 'YouTube' ? 'Google' : name}\'s own page and allow PhonL to read your playlists. It cannot change anything, '
               'does not see your password, and forgets the sign-in when it closes.',
         ),
-        rows: [WheelRow('Sign in', chevron: true, onSelect: _signIn)],
+        rows: [WheelRow(start == null ? 'Sign in' : 'Sign in for all songs', chevron: true, onSelect: _signIn), ...first],
       );
     }
     return WheelList(

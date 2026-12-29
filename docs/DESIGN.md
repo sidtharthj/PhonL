@@ -79,8 +79,8 @@ page, same song: switching never stops the music and never loses the place. It a
 - Station display, above it in a frame of its own: title and artist large, times, shuffle, repeat, sleep, and a radio tuning scale whose needle is the
   place in the song. Always light print on dark glass, so that it is the first thing one sees. The needle can be dragged to seek.
 - Picture (YouTube, cover or cassette): ALWAYS top right, at the top of the right-hand screen, about a fifth to a quarter of the width and never
-  more. Clearly larger than on the pocket player, never the centre of attention. YouTube's rules hold: at least
-  200x200 real pixels, nothing over it.
+  more. Clearly larger than on the pocket player, never the centre of attention. The cover, unless the user
+  asks for YouTube's video; that is then at least 200x200 real pixels with nothing over it.
 - Up next: the queue stays in view below the picture, on the same screen.
 - With a tape in the deck, Now playing shows the deck in one half of the main display and its controls in the other. The picture
   then shows the song's cover.

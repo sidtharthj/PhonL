@@ -2,19 +2,18 @@ import 'package:flutter/widgets.dart';
 import 'package:phonl/audio/engine.dart';
 import 'package:phonl/youtube/youtube_stage.dart';
 
-/// Shows a plain red picture and remembers what it was told.
+/// Shows a plain red picture.
 class FakeStage implements YouTubeStage {
   @override
   final ValueNotifier<bool> active = ValueNotifier(true);
-  bool? seen;
+  @override
+  final ValueNotifier<bool> wantsPress = ValueNotifier(false);
   int signedOut = 0;
   ValueChanged<bool?>? done;
   @override
   AudioEngine get engine => throw UnimplementedError();
   @override
   Widget build(BuildContext context) => const ColoredBox(key: ValueKey('picture'), color: Color(0xFF8A2020));
-  @override
-  set visible(bool v) => seen = v;
   @override
   Widget signInPage({required ValueChanged<bool?> onDone}) {
     done = onDone;

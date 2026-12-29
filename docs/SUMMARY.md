@@ -1,6 +1,6 @@
 # PhonL: summary
 
-Last updated: 29 Dec 2026. Version 2.7.5, and downloads, which are not released yet.
+Last updated: 29 Dec 2026. Version 2.8.0.
 
 ## Where things are
 
@@ -12,23 +12,49 @@ Last updated: 29 Dec 2026. Version 2.7.5, and downloads, which are not released 
 
 `docs/PRODUCT.md` changed on 29 December 2026. These parts of it, and what was decided along with it, are still to do:
 
-- **YouTube songs play in the app**, as sound only, also while it is hidden or minimised. Today only downloaded songs do. The others play in
-  YouTube's own embedded player. The rules that asked for that player are gone, and so is the exception for its picture.
-- **A way around YouTube's robot check.** Today a download stops at the check and can be tried again later.
+- **Downloads on the Mac.** The app's own downloader is gone, because YouTube refused it nearly every time, and yt-dlp is not on the Mac yet.
+  The system's sandbox keeps the app from starting a program from outside. The idea: put `yt-dlp_macos` into the app when GitHub builds it.
+  Until then the Mac app shows no downloads.
 
-## Not released yet
+## New in 2.8.0
 
+- **Only the sound of a YouTube song is fetched, and PhonL's own player plays it** (`lib/data/songs_ahead.dart`, `DevicePlayer._awaitSound`).
+  yt-dlp brings it as a file into the app's cache; the next song is fetched while one plays, so that it follows at once. The newest 60 files are
+  kept, out of sight, and a download takes them over instead of fetching again. It goes on when the user leaves the app.
+  - The sound is Opus of about 60 kbit/s, some 1.6 MB for a song of 3:30. "Sound from YouTube" in the settings changes that to about 130 kbit/s
+    and 3.4 MB (`betterSound`). YouTube packs Opus into WebM, which the players here do not all open, so `lib/source/webm_opus.dart` moves it
+    into an Ogg file without touching the sound.
+  - The cover is shown. "Video" in a song's options, or "Video in place of the cover" in the settings, shows the picture on Now playing
+    (`showVideo`). YouTube's embedded player then plays the song, and nothing is fetched beside it.
+  - YouTube's player also steps in, behind the screen (`StageView.hiddenAt`), when the sound is refused, does not come within 45 seconds or does
+    not play, and always on the Mac. After a refusal no sound is fetched for 15 minutes.
+  - Android stops that player when the user leaves. The app then goes on with the sound alone, or starts the player again when the sound is not
+    to be had (`DevicePlayer._goOnAlone`). For this, `StillSeen` in `MainActivity.kt` tells the web view that it is still in view.
+  - `tool/background_play_check.dart` tries all this for real.
 - **Downloads.** A song's options, a mixtape and every list from a link offer Download; My files > Downloads shows what is here and what is
-  coming. A downloaded song plays from its file, so it needs no connection and no picture, and goes on in the background.
-  - `lib/source/youtube_fetcher.dart` gets the sound through `youtube_explode_dart` as published: AAC in an MP4 file, which all three systems
-    play. `YouTubeGuard` is under it, so the first refusal is final and only sound gets through.
-  - `lib/data/downloads.dart` fetches one song at a time and keeps them in `downloads` in the app's folder. A refusal, a lost connection or a
-    full disk stops the whole row. What is still waiting when the app closes is not remembered. Neither sync nor backups take downloads along.
+  coming. A downloaded song plays from its file, so it needs no connection, and goes on in the background.
+  - Download brings the sound only. "Download with video", below it, brings the picture as well, as a silent file of its own (H.264, at most 720p,
+    about 26 MB for 3:30). `lib/youtube/file_picture.dart` keeps it in step with the sound. `film.dart` shows it with Flutter's video package, and
+    on Windows with the web view, because the package for Windows failed on these files.
+  - `lib/source/yt_dlp.dart` gets the sound with yt-dlp and without an account. On Windows the app fetches `yt-dlp.exe` from its makers' page on GitHub when it first starts, compares it with their checksum, keeps it in `tools`
+    in its folder and looks for a newer one every two weeks. In the Android app it is built in (`youtubedl-android`, GPL-3.0), and renewed the
+    same way; `proguard-rules.pro` keeps what it looks up by name. After a refusal the newest yt-dlp is fetched and tried once.
+  - `lib/data/downloads.dart` fetches one song at a time and keeps them in `downloads` in the app's folder. The row is
+    remembered when the app closes (`waiting.json`). Neither sync nor backups take downloads along.
   - `PlayerSnapshot.inYouTube` tells whether the current song needs YouTube's player. Being a YouTube song is not enough any more.
   - `tool/download_check.dart` downloads a real song, and `tool/download_play_check.dart` also plays it in the real app.
-- Songs that are not downloaded still play in YouTube's own player, with its picture.
-- The repository is private since 29 Dec 2026. Installed copies can therefore not see new releases, and the links in the README work only
-  for its owner.
+- **When YouTube refuses.** PhonL does not get past the robot check. It waits until YouTube answers again.
+  - Downloads: after a refusal the whole row waits 5 minutes, then 15, 30, 60, 120 and 240 while it goes on being refused; without a
+    connection 1, 2, 5 and 10 minutes. Then it goes on by itself, also after a restart. "Try now" on the Downloads page ends the break. The
+    refused song goes last, and counts as failed after six refusals. There are 4 seconds between two songs.
+  - A song whose upload is gone, or may not play here, is replaced by another upload of it (`lib/bring/other_uploads.dart`), for downloads and
+    for playing. Only one the import would call sure counts, so no covers or live versions; three uploads at most. The song keeps its name and
+    place, the app says so, and Credit names whose upload is heard (`PlayerSnapshot.standIn`, `Downloads.from`).
+  - A song that breaks off in YouTube's player is opened once more after 3 seconds, where it was. A refusal there is not asked about again.
+- **Spotify by link** (`spotify_link.dart`): a public playlist, album or song, without a sign-in, from Spotify's page for embedding. It shows the
+  first 100 songs of a playlist. For a longer one the app offers to sign in, which brings all of it when the playlist is the user's own;
+  Spotify gives nobody else the whole list. Pasted under Bring in a playlist, From a link, or in the search.
+- The repository has to be public for updates in the app: installed copies ask GitHub without signing in. It was private for part of 29 Dec 2026.
 
 ## New in 2.7.5
 
@@ -177,16 +203,14 @@ Last updated: 29 Dec 2026. Version 2.7.5, and downloads, which are not released 
 ## How it fits together
 
 - `lib/audio/device_player.dart` owns the queue. `routing_engine.dart` sends a song to the local engine or the YouTube player.
-- `lib/youtube/`: the official IFrame player in a web view. It pauses when it is hidden or smaller than 200x200 pixels.
+- `lib/youtube/`: the official IFrame player in a web view, for the video and as a second way to the sound, and the videos of downloaded songs.
 - `lib/stereo/`: the full-screen face. `lib/screens/device_app.dart` chooses between it and `lib/device/device_shell.dart`.
 - `lib/desktop/`: window and tray. `lib/screens/account.dart`: signing in.
 
 ## Good to know about YouTube
 
-What is to change is under "Decided, not built yet".
-
-- Downloaded songs play in the app, also when it is hidden or minimised. Every song can be downloaded.
-- The others still play in YouTube's own small player. It has to stay visible, so they pause when the app is hidden or minimised.
+- Songs play from a file in PhonL's own player, also in the background. YouTube's player is there for the video, and for when the sound cannot
+  be fetched.
 - That player shows YouTube's adverts, unless the account signed in is free of them.
 - Signing in happens on Google's page, on Windows in a browser window beside the app. PhonL never sees the password.
 - The user's own files also play in the background, on Windows and Mac from the tray or menu bar.
@@ -200,7 +224,10 @@ What is to change is under "Decided, not built yet".
 
 ## Open points
 
-- Downloads were not tried on Android or a Mac yet, and YouTube refuses some of them with its robot check.
+- Android was tried on an emulator only, never on a real phone.
+  Two real songs in a row there from their sound alone have not been seen yet, as YouTube refused the second each time.
+- YouTube may still refuse a download with its robot check; the wait after that is a guess.
+- Spotify links were read from real pages, but a whole import from one, and the sign-in for a long playlist, were not tried in the app yet.
 - YouTube sign-in: Google may refuse to sign in inside an app. The app then says so. Not tried with a real account.
 - Windows: a web page inside the app was blank in a few of many starts. Signing in no longer depends on that; songs did not show it.
 - Mac: the system may keep the sign-in from YouTube's player, which would then play as a guest.
@@ -211,6 +238,16 @@ What is to change is under "Decided, not built yet".
 
 ## Checked
 
+- Sound only, 29 Dec 2026, 915 automated tests pass. The real app on Windows, started from nothing: a song was heard after 6 seconds and took
+  1.6 MB; downloaded with its video (26 MB), it played, went to 2:00, and the video was seen beside the sound.
+- The same on the Android emulator, release build. The video of a downloaded song was seen there. The first sound took longer than 45 seconds
+  once and broke off once, so YouTube's player began. After leaving the app, one song went on from its sound at the same spot. The next was
+  refused its sound with a robot check, and YouTube's player played it out of sight, as it did for 28 seconds with the sound blocked on purpose.
+  The change took 5 seconds of silence with YouTube's player, and 24 with the sound. The video download broke off once as well; such a break is now tried once more.
+- yt-dlp on the Android emulator, 29 Dec 2026, the release build: a song of 3:34 came whole (3.4 MB) in about 35 seconds the first time, played
+  from its file and went to 2:00. Before that it played from YouTube behind the cover.
+- yt-dlp on Windows, 29 Dec 2026, the real app: it fetched yt-dlp by itself, downloaded a song of 4:24 whole (4.3 MB), played the file and went to
+  2:00. A song that is not downloaded played on for minutes in the minimised window, and the next one followed.
 - Downloads, 29 Dec 2026: 846 automated tests pass. One real video came whole in 6 seconds (`tool/download_check.dart`); two other tries met
   the robot check, and the app said so and kept nothing. The real app on Windows plays a file of the same kind made for the purpose, and goes to
   another place in it (`tool/download_play_check.dart`).

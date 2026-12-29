@@ -27,6 +27,19 @@ String searchWords(WantedSong song) {
   return words.length <= 150 ? words : words.substring(0, 150).trim();
 }
 
+/// [t] as something to look for. On YouTube the title often names the artist, and the channel somebody else.
+WantedSong sameSong(Track t) {
+  final artist = t.artist == 'Unknown artist' ? '' : t.artist;
+  WantedSong as(String title, String artist) => WantedSong(title: title, artist: artist, duration: t.duration);
+  final parts = RegExp(r'^(.+?)\s+[-\u2013\u2014]\s+(.+)$').firstMatch(_plain(t.title));
+  if (parts == null) return as(t.title, artist);
+  final left = parts[1]!, right = parts[2]!;
+  if (_isBy(right, artist)) return as(left, artist);
+  // 'Song - Live' names a version, not an artist.
+  if (!_isBy(left, artist) && _versions(right).isNotEmpty) return as(t.title, artist);
+  return as(right, left);
+}
+
 /// Picks the likeliest of [found]. Being wrong is worse than asking, so [Match.sure] takes a fitting title, the right
 /// performer and, where both are known, a fitting length.
 Match bestMatch(WantedSong song, List<Track> found) {

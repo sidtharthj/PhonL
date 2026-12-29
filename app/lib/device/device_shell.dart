@@ -94,14 +94,16 @@ class DeviceShell extends StatelessWidget {
     // Not there yet on the start-up screen.
     final app = context.getInheritedWidgetOfExactType<AppScope>()?.app;
     return ListenableBuilder(
-      listenable: Listenable.merge([input.nav, app?.youtube?.active, player.state, app?.deck.motion]),
+      listenable: Listenable.merge([
+        input.nav, app?.youtube?.active, app?.youtube?.wantsPress, player.state, app?.deck.motion, app?.library, //
+      ]),
       builder: (_, _) => LayoutBuilder(builder: (context, box) {
         final scale = deviceScale(box.biggest), size = box.biggest / scale;
         // The loose device has room above the screen for its three buttons.
         final pad = housing == null ? media.viewPadding / scale : const EdgeInsets.only(top: _lip);
         // YouTube's picture may not shrink with the rest, so on a small device the wheel makes room for it,
         // but only while it is there.
-        final picture = scale < 1 && input.nav.top.name == 'now' && (app?.showsPicture ?? false);
+        final picture = scale < 1 && (app?.showsPicture ?? false);
         final l = deviceLayout(size, pad,
             leastScreen: picture ? stageLeastHeight(strip: StatusStrip.heightFor(media.textScaler), shrink: scale) : 0);
         final radius = housing == null ? 0.0 : bodyRadius(size);

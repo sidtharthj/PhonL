@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phonl/bring/match.dart';
+import 'package:phonl/bring/other_uploads.dart';
 import 'package:phonl/bring/wanted.dart';
+import 'package:phonl/core/contracts.dart';
 import 'package:phonl/core/models.dart';
 
 int _n = 0;
@@ -145,4 +147,46 @@ void main() {
     }
     expect((isrcOf('gb-aye-92-00070'), isrcOf('x'), isrcOf(null)), ('GBAYE9200070', null, null));
   });
+
+  group('another upload of the same song', () {
+    void same(String title, String channel, (String, String) wanted) {
+      final s = sameSong(t(title, channel, 222));
+      expect((s.title, s.artist, s.duration.inSeconds), (wanted.$1, wanted.$2, 222), reason: title);
+    }
+
+    test('the title tells song and artist apart, whoever put it there', () {
+      same('Last bus home', 'Marlo Finch', ('Last bus home', 'Marlo Finch'));
+      same('Marlo Finch - Last bus home (Official Video)', 'Marlo Finch', ('Last bus home', 'Marlo Finch'));
+      same('Marlo Finch - Last bus home', 'Good Songs 4U', ('Last bus home', 'Marlo Finch'));
+      same('Last bus home - Marlo Finch', 'Marlo Finch', ('Last bus home', 'Marlo Finch'));
+      same('Last bus home - Live', 'Marlo Finch', ('Last bus home - Live', 'Marlo Finch'));
+      same('Last bus home', 'Unknown artist', ('Last bus home', ''));
+    });
+
+    test('only a sure one counts, never the song itself or one that was tried, and one search is enough', () async {
+      final own = t('Marlo Finch - Last bus home (Official Video)', 'Marlo Finch', 222);
+      final cover = t('Last bus home (cover)', 'Somebody', 222), live = t('Last bus home (Live)', 'Marlo Finch', 230);
+      final one = t('Last bus home', 'Marlo Finch', 222), two = t('Marlo Finch - Last bus home (Lyrics)', 'Words', 223);
+      final music = _Music([cover, own, live, one, two]), others = OtherUploads(music);
+      final first = await others.of(own, {own.id});
+      expect(first, one);
+      expect(await others.of(own, {own.id, one.id}), two);
+      expect(await others.of(own, {own.id, one.id, two.id}), isNull);
+      expect(music.asked, ['Marlo Finch Last bus home']);
+    });
+  });
+}
+
+class _Music implements MusicSource {
+  _Music(this.answer);
+  final List<Track> answer;
+  final asked = <String>[];
+  @override
+  Future<List<Track>> search(String query, {int limit = 25}) async {
+    asked.add(query);
+    return answer;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }

@@ -1,5 +1,5 @@
-/// YouTube's own embedded player. It must be visible, unobstructed and at least 200 by 200 pixels
-/// whenever it plays.
+/// YouTube's own embedded player, which the app plays its songs with. Its picture is shown only when the user wants it;
+/// the sound goes on without it, also while the app is hidden.
 library;
 
 import 'package:flutter/foundation.dart';
@@ -21,14 +21,14 @@ abstract class YouTubeStage {
   /// Plays tracks whose source is 'youtube'.
   AudioEngine get engine;
 
-  /// True while a YouTube song is loaded and the picture must be on screen.
+  /// True while a YouTube song is loaded and there is a picture that can be shown.
   ValueListenable<bool> get active;
 
-  /// The player itself. Mount it once, and never put anything over it.
-  Widget build(BuildContext context);
+  /// True when the system lets nothing play before the user has pressed play on the picture itself.
+  ValueListenable<bool> get wantsPress;
 
-  /// Told by the screen whether the picture is fully visible and large enough. Pauses when it is not.
-  set visible(bool value);
+  /// The player itself. Mount it once, out of sight when its picture is not shown.
+  Widget build(BuildContext context);
 
   /// YouTube's own sign-in page. [onDone] is told whether Google let the user in.
   Widget signInPage({required ValueChanged<bool?> onDone});
