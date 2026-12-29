@@ -21,6 +21,8 @@ SOUNDS = {
     "back": (0.080, 0.67, [(1690, 140, 1.0), (2780, 190, 0.6), (4310, 290, 0.3)], (265, 80, 0.9), 0.4, (0.0110, 0.55)),
     # A fingernail along the edge of a tile.
     "wheel": (0.020, 0.27, [(3620, 520, 1.0), (5710, 700, 0.6)], (900, 420, 0.4), 0.35, None),
+    # The same for a phone, whose small speaker makes little of a sound that is short and soft: louder, longer, brighter.
+    "wheel_phone": (0.032, 0.85, [(3120, 260, 0.9), (4650, 340, 1.0), (7200, 480, 0.5)], (1250, 300, 0.35), 0.45, None),
     # The ratchet of a metal knob.
     "volume": (0.018, 0.32, [(4180, 640, 1.0), (6890, 820, 0.7), (9300, 1000, 0.3)], (1100, 420, 0.7), 0.4, (0.0032, 0.35)),
     # A larger, rounder detent for moving through a list.

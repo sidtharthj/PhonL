@@ -1,4 +1,4 @@
-/// What YouTube Music, or YouTube itself, would play after a song.
+/// What YouTube Music, or YouTube itself, would play after a song, and the songs it finds.
 library;
 
 typedef RadioSong = ({String id, String title, String artist, Duration duration});
@@ -10,6 +10,19 @@ List<RadioSong> readRadio(Object? answer) => [
           if (_length(_text(row['lengthText'])) case final duration? when duration > Duration.zero)
             (id: id, title: _text(row['title']), artist: _artist(row['longBylineText']), duration: duration),
     ];
+
+/// Reads the answer to a search of YouTube Music for songs only.
+List<RadioSong> readSongs(Object? answer) => [
+      for (final row in _all(answer, 'musicResponsiveListItemRenderer'))
+        if (row case {'playlistItemData': {'videoId': final String id}, 'flexColumns': [final title, final about, ...]})
+          if (_length(_runs(_column(about)).lastOrNull ?? '') case final duration? when duration > Duration.zero)
+            (id: id, title: _text(_column(title)), artist: _artist(_column(about)), duration: duration),
+    ];
+
+Object? _column(Object? column) => switch (column) {
+      {'musicResponsiveListItemFlexColumnRenderer': {'text': final text}} => text,
+      _ => null,
+    };
 
 Iterable<Map<String, Object?>> _all(Object? node, String key) sync* {
   if (node is Map<String, Object?>) {

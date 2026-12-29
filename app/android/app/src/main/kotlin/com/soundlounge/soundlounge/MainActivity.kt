@@ -1,14 +1,22 @@
 package com.soundlounge.soundlounge
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.SoundPool
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.core.content.FileProvider
 import com.ryanheise.audioservice.AudioServiceActivity
+import io.flutter.FlutterInjector
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import com.yausername.youtubedl_android.YoutubeDL
@@ -80,6 +88,70 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 
+    /** What the wheel and the buttons feel like, and the sound of the wheel. */
+    private val vibrator by lazy { getSystemService(Context.VIBRATOR_SERVICE) as Vibrator }
+    private var pool: SoundPool? = null
+    private var ticks = listOf<Int>()
+
+    private fun buzz(press: Boolean) {
+        if (!vibrator.hasVibrator()) return
+        val effect = when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
+                VibrationEffect.createPredefined(if (press) VibrationEffect.EFFECT_HEAVY_CLICK else VibrationEffect.EFFECT_CLICK)
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ->
+                VibrationEffect.createOneShot(if (press) 30 else 15, if (press) 255 else 170)
+            else -> null
+        }
+        // Not as a touch: many phones have the vibration for touches off, and this one has a setting of its own.
+        when {
+            effect == null -> @Suppress("DEPRECATION") vibrator.vibrate(if (press) 30 else 15)
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
+                vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_MEDIA))
+            else -> @Suppress("DEPRECATION") vibrator.vibrate(
+                effect, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
+            )
+        }
+    }
+
+    /** The first tick only fetches the sounds. */
+    private fun tick(take: Int, volume: Float) {
+        val pool = this.pool ?: SoundPool.Builder()
+            .setMaxStreams(4)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            .build().also { made ->
+                this.pool = made
+                val loader = FlutterInjector.instance().flutterLoader()
+                ticks = (1..3).map { n ->
+                    assets.openFd(loader.getLookupKeyForAsset("assets/wheel_phone_$n.wav")).use { made.load(it, 1) }
+                }
+            }
+        if (ticks.isNotEmpty()) pool.play(ticks[take % ticks.size], volume, volume, 1, 0, 1f)
+    }
+
+    private fun listenForFeel(channel: MethodChannel) = channel.setMethodCallHandler { call, result ->
+        try {
+            when (call.method) {
+                "buzz" -> buzz(call.arguments == "press")
+                "wheel" -> tick(call.argument<Int>("take")!!, call.argument<Double>("volume")!!.toFloat())
+                else -> return@setMethodCallHandler result.notImplemented()
+            }
+            result.success(null)
+        } catch (e: Exception) {
+            result.error("feel", e.message, null)
+        }
+    }
+
+    override fun onDestroy() {
+        pool?.release()
+        pool = null
+        super.onDestroy()
+    }
+
     /**
      * A web page stops its sound once its window is out of sight. This view lies in the same window, hears of that too,
      * and tells the web views that they are still seen, so that a song YouTube's player plays goes on.
@@ -103,6 +175,7 @@ class MainActivity : AudioServiceActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        listenForFeel(MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "phonl/feel"))
         listenForDownloads(MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "phonl/ytdlp"))
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "phonl/remove").setMethodCallHandler { call, result ->
             if (call.method != "remove") return@setMethodCallHandler result.notImplemented()

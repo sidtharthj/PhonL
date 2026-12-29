@@ -192,7 +192,7 @@ const _packaging = {
 };
 
 const _marks = {
-  'live': 'live', 'karaoke': 'karaoke', 'cover': 'cover', 'covers': 'cover', 'covered': 'cover', 'coverd': 'cover',
+  'live': 'live', 'tour': 'live', 'concert': 'live', 'karaoke': 'karaoke', 'cover': 'cover', 'covers': 'cover', 'covered': 'cover', 'coverd': 'cover',
   'tribute': 'cover', 'remix': 'remix', 'instrumental': 'instrumental', 'inst': 'instrumental', 'acapella': 'acapella',
   'acoustic': 'acoustic', 'slowed': 'slowed', 'reverb': 'slowed', 'nightcore': 'nightcore', 'sped': 'sped',
   '8d': '8d', 'reaction': 'reaction', 'tutorial': 'tutorial', 'lesson': 'tutorial', 'tabs': 'tutorial',
@@ -209,7 +209,7 @@ const _phrases = {
   '커버': 'cover', 'made famous by': 'cover', 'originally performed': 'cover', 'in the style of': 'cover',
   'as performed by': 'cover', 'カラオケ': 'karaoke', '노래방': 'karaoke', '伴奏': 'karaoke', 'off vocal': 'instrumental',
   'without vocal': 'instrumental', 'オルゴール': 'midi', 'music box': 'midi', 'アレンジ': 'arranged', 'ライブ': 'live',
-  'ライヴ': 'live', 'the first take': 'live', '楽譜': 'tutorial', 'コード譜': 'tutorial', '作業用': 'loop', '耐久': 'loop',
+  'ライヴ': 'live', 'ツアー': 'live', 'コンサート': 'live', 'the first take': 'live', '楽譜': 'tutorial', 'コード譜': 'tutorial', '作業用': 'loop', '耐久': 'loop',
   '時間ループ': 'loop', 'short ver': 'short', 'tv size': 'short', 'tvサイズ': 'short', 'bass boosted': 'boosted',
 };
 

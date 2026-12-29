@@ -3,6 +3,8 @@ library;
 
 import 'package:flutter/widgets.dart';
 
+import 'pixel.dart';
+
 class Marquee extends StatefulWidget {
   const Marquee(this.text, {super.key, required this.style, this.run = true});
   final String text;
@@ -12,6 +14,21 @@ class Marquee extends StatefulWidget {
   final bool run;
   @override
   State<Marquee> createState() => _MarqueeState();
+}
+
+/// A line with a small [mark] before it, which stays where it is when the text travels.
+class MarkedLine extends StatelessWidget {
+  const MarkedLine(this.text, {super.key, required this.style, this.mark, this.run = true});
+  final String text;
+  final TextStyle style;
+  final Glyph? mark;
+  final bool run;
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        if (mark case final m?)
+          Padding(padding: const EdgeInsets.only(right: 6), child: PixelIcon(m, color: style.color!)),
+        Flexible(child: Marquee(text, style: style, run: run)),
+      ]);
 }
 
 class _MarqueeState extends State<Marquee> with SingleTickerProviderStateMixin {

@@ -5,7 +5,7 @@ receives, sells or shares anything about you.
 
 ## On your device
 
-Your mixtapes, likes, recent songs, past searches, settings, downloaded songs and the list of your own music files stay on your device.
+Your mixtapes, likes, recent songs, past searches, settings, downloaded songs with their covers, the sound of the last songs you played and the list of your own music files stay on your device.
 
 ## If you sign in with Google
 
@@ -22,7 +22,7 @@ This data goes only between your device and Google. It is used for nothing but t
 
 ## Others the app talks to
 
-- **YouTube**, to search, to play and to download. Its player follows [Google's privacy policy](https://policies.google.com/privacy).
+- **YouTube** and **YouTube Music**, to search, to find similar songs, to play and to download, always as a guest. YouTube's own player follows [Google's privacy policy](https://policies.google.com/privacy).
 - **GitHub**, to ask for a newer version, which you can turn off, and on Windows and Android to fetch yt-dlp, the program that gets the sound.
 - **Spotify**, only if you open a Spotify link, or sign in there to read your playlists. That sign-in is not kept either.
 

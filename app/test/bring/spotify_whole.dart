@@ -28,6 +28,9 @@ class _Music implements MusicSource {
       ];
 
   @override
+  Future<List<Track>> recordings(String query, {int limit = 15}) async => const [];
+
+  @override
   dynamic noSuchMethod(Invocation i) => throw UnimplementedError('${i.memberName}');
 }
 

@@ -1,6 +1,6 @@
 # PhonL
 
-A pocket music player for Android, Windows and macOS. Personal, free, no ads of its own. A YouTube account is optional.
+A pocket music player for Android, Windows and macOS. Personal, free, no ads of its own. No account is needed.
 
 ## Idea
 
@@ -10,6 +10,7 @@ playlists that are mixtapes. Everything can be done with the wheel; touch, mouse
 ## What makes it different
 
 1. **The wheel is the interface.** Spin to scroll, seek or change volume; every detent ticks and buzzes.
+   Two small keys beside it open the options of a song and go back.
 2. **Mixtapes are the playlists.** There is no other kind. A mixtape is a playlist with two sides, as many as you like, as long as you like.
    Playlists from elsewhere come in as mixtapes, and are never changed where they are.
    Everything a playlist can do, it can: play through, shuffle, repeat, reorder, add from anywhere. The words on screen make that plain.
@@ -19,12 +20,14 @@ playlists that are mixtapes. Everything can be done with the wheel; touch, mouse
 
 ## Hard rules
 
-- AUDIO ONLY for everything the app plays itself: the source layer refuses any stream whose type is not `audio/*`.
+- Sound first: only the sound of a song is fetched, to play and to download. The video comes only when the user asks for it.
 - YouTube is the only online source. The user's own files are the only other thing it plays.
-- YouTube songs play in the app
-- Everything can be downloaded.
+- YouTube songs play in the app, in its own player. YouTube's player is there for the video, and for when the sound cannot be fetched.
+- Everything can be downloaded, and then plays without a connection.
+- Pressing a song opens its menu and never interrupts what plays. One song from a search is followed by songs like it.
 - Always credit the artist and link the original page.
-- Signing in happens on Google's page. The app never sees or stores the password. No telemetry.
+- Signing in is only for the sync and for bringing in the user's own playlists. It happens on Google's or Spotify's page.
+  The app never sees or stores the password. No telemetry.
 - No Apple, Sony or Nintendo names, logos, sounds or copied artwork anywhere. The nod is in the feel only.
 - Every failure (offline, blocked stream, unavailable song) shows a plain sentence and a way forward.
   Never a dead control: if a button exists, it works.

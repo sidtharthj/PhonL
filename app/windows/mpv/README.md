@@ -9,4 +9,4 @@ from its result here, and its checksum below. Then run the app's own check, `app
 
 Licence: LGPL 2.1 or later, see [assets/LGPL-mpv.txt](../../assets/LGPL-mpv.txt). The program loads the file from beside itself, so it can be replaced.
 
-SHA-256 of the file here: `f7bf4f50e2d1fa9d2d454e454712316e78ca1df75d6a5a6afad503c37625f448`, from [this run](https://github.com/sidtharthj/PhonL/actions/runs/51969107148).
+SHA-256 of the file here: `f7bf4f50e2d1fa9d2d454e454712316e78ca1df75d6a5a6afad503c37625f448`, built by that workflow in December 2026.

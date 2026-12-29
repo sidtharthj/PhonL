@@ -3,7 +3,6 @@ library;
 import 'package:flutter/widgets.dart';
 
 import '../device/wheel_list.dart';
-import 'account.dart';
 import 'app.dart';
 import 'files.dart';
 import 'mixtapes.dart';
@@ -19,9 +18,6 @@ class HomeEntry {
   /// For a key too narrow for the title.
   final String? short;
   final String? detail;
-
-  /// Its name on a key that has room. Nobody needs to be told which account.
-  String get long => title == 'YouTube account' ? 'Account' : title;
 
   String get name => switch (title) { 'Now playing' => 'now', 'Search' => 'search', _ => title };
 
@@ -41,8 +37,6 @@ List<HomeEntry> homeEntries(App app) {
   return [
     HomeEntry('Now playing', const SizedBox(), short: 'Playing', detail: app.player.state.value.current?.title),
     const HomeEntry('Search', SizedBox()),
-    if (app.youtube != null)
-      HomeEntry('YouTube account', const AccountScreen(), short: 'Account', detail: signedIn(app) ? 'Signed in' : 'Guest'),
     HomeEntry('Mixtapes', const MixtapesScreen(), detail: n(lib.mixtapes.length) ?? 'Your playlists'),
     HomeEntry('Liked songs', const LikedScreen(), short: 'Liked', detail: n(lib.liked.length)),
     HomeEntry('Recent', const RecentScreen(), detail: n(lib.recent.length)),

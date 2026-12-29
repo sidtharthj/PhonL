@@ -79,10 +79,6 @@ abstract interface class Housing {
   /// Ends the app, also where [close] would let it play on.
   void quit();
 
-  /// Makes the device at least [least] for as long as something needs it, then gives it its size back.
-  void enlarge(Size least);
-  void shrinkBack();
-
   /// Whether it fills the screen. It is a stereo then, see lib/stereo, and the pocket player otherwise.
   ValueListenable<bool> get big;
   void toggleBig();

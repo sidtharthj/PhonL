@@ -2,7 +2,6 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../desktop/desktop_window.dart';
@@ -18,7 +17,7 @@ import 'sync.dart';
 import 'uninstall.dart';
 import 'update.dart';
 
-const appVersion = '2.8.1';
+const appVersion = '2.9.0';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -40,7 +39,7 @@ class SettingsScreen extends StatelessWidget {
               detail: syncWord(sync.state.value), chevron: true, onSelect: () => open('Google sync', const SyncScreen())),
         if (app.sync case final sync? when sync.state.value.on && !sync.state.value.mustSignIn)
           WheelRow('Sync now', detail: syncWhen(sync.state.value), onSelect: () => unawaited(sync.now())),
-        WheelRow('Color', detail: Skin.at(lib.setting('skin', 0)).name, chevron: true, onSelect: () => open('Color', const SkinScreen())),
+        WheelRow('Color', detail: Skin.at(lib.setting('skin', Skin.usual)).name, chevron: true, onSelect: () => open('Color', const SkinScreen())),
         WheelRow('Sound volume', chevron: true, onSelect: () => open('Sound volume', const SoundScreen())),
         if (app.system.hasHaptics) toggle('Vibration', 'haptics', true),
         toggle('Pixel covers', 'pixelArt', true),
@@ -56,7 +55,6 @@ class SettingsScreen extends StatelessWidget {
               onSelect: () => open('Updates', const UpdateScreen())),
         WheelRow('Backup', chevron: true, onSelect: () => open('Backup', const BackupScreen())),
         WheelRow('Controls', chevron: true, onSelect: () => open('Controls', const ControlsScreen())),
-        WheelRow('About', chevron: true, onSelect: () => open('About', const AboutScreen())),
         if (app.remover != null)
           WheelRow('Uninstall PhonL', chevron: true, onSelect: () => open('Uninstall', const UninstallScreen())),
       ]),
@@ -180,7 +178,7 @@ class _SkinScreenState extends State<SkinScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final now = app.library.setting('skin', 0);
+    final now = app.library.setting('skin', Skin.usual);
     return WheelList(
       initial: now,
       onSelected: (i) => app.trySkin.value = i,
@@ -209,7 +207,7 @@ class BackupScreen extends StatelessWidget {
     return WheelList(
       header: const MessagePanel(
         title: 'Keep a copy',
-        text: 'A backup holds your likes, mixtapes, recent songs and settings. Music files and your YouTube account are not included.',
+        text: 'A backup holds your likes, mixtapes, recent songs and settings. Music files are not included.',
       ),
       rows: [
         WheelRow('Save a backup', onSelect: () => app.attempt(() async {
@@ -269,35 +267,6 @@ class ControlsScreen extends StatelessWidget {
       ),
     ]);
   }
-}
-
-class AboutScreen extends StatelessWidget {
-  const AboutScreen({super.key});
-  @override
-  Widget build(BuildContext context) {
-    final app = AppScope.of(context);
-    return WheelList(
-      header: const MessagePanel(
-        glyph: Glyph.tape,
-        title: 'PhonL',
-        text: 'Version $appVersion. Free, and no account needed. Nothing you do here is sent to its makers.',
-      ),
-      rows: [
-        WheelRow('Music credits', chevron: true, onSelect: () => app.nav.push<void>('Music credits', (_) => const CreditsScreen())),
-        WheelRow('Software licences', chevron: true, onSelect: () => app.nav.push<void>('Licences', (_) => const LicencesScreen())),
-      ],
-    );
-  }
-}
-
-class CreditsScreen extends StatelessWidget {
-  const CreditsScreen({super.key});
-  @override
-  Widget build(BuildContext context) => PlainPage([
-        ('Songs', 'Every song belongs to its artist. Press a song and choose Credit and link to see its page.'),
-        ('YouTube', 'Songs come from YouTube, and its own player shows their video. PhonL is not made or approved by YouTube.'),
-        ('Typefaces', 'Pixelify Sans by Stefie Justprince, Atkinson Hyperlegible by the Braille Institute and Righteous by Astigmatic, all under the SIL Open Font License.'),
-      ]);
 }
 
 /// Headed paragraphs. The wheel scrolls them.
@@ -380,58 +349,5 @@ class _WheelScrollState extends State<WheelScroll> {
         ),
       ),
     );
-  }
-}
-
-class LicencesScreen extends StatefulWidget {
-  const LicencesScreen({super.key});
-  @override
-  State<LicencesScreen> createState() => _LicencesScreenState();
-}
-
-class _LicencesScreenState extends State<LicencesScreen> {
-  Map<String, List<LicenseEntry>>? _all;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final all = <String, List<LicenseEntry>>{};
-    await for (final l in LicenseRegistry.licenses) {
-      for (final p in l.packages) {
-        (all[p] ??= []).add(l);
-      }
-    }
-    if (mounted) setState(() => _all = all);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final app = AppScope.of(context), skin = SkinScope.of(context), all = _all;
-    if (all == null) {
-      return WheelList(
-        header: const MessagePanel(busy: true, title: 'One moment', text: 'Collecting the licences.'),
-        rows: const [],
-      );
-    }
-    final names = all.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-    return WheelList(key: const ValueKey('list'), rows: [
-      for (final n in names)
-        WheelRow(n,
-            chevron: true,
-            onSelect: () => app.nav.push<void>(
-                n,
-                (_) => WheelScroll(children: [
-                      for (final l in all[n]!)
-                        for (final p in l.paragraphs)
-                          Padding(
-                            padding: EdgeInsets.only(bottom: 10, left: p.indent > 0 ? p.indent * 10.0 : 0),
-                            child: Text(p.text, style: readingText(skin.ink, size: 14)),
-                          ),
-                    ]))),
-    ]);
   }
 }

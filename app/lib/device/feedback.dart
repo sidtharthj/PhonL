@@ -107,7 +107,7 @@ class DeviceFeedback implements WheelFeedback {
   @override
   SoundPart? setting;
   final Stopwatch _since = Stopwatch()..start();
-  int _lastTick = -1000, _lastKey = -1000, _lastSample = -1000, _take = 0;
+  int _lastTick = -1000, _lastKey = -1000, _lastSample = -1000, _lastBuzz = -1000, _take = 0;
   final Map<String, Future<_Sound>> _sounds = {};
   final Map<String, _Sound> _ready = {};
   _Sound? _onAir;
@@ -115,8 +115,12 @@ class DeviceFeedback implements WheelFeedback {
 
   @override
   void tick({bool volume = false}) {
-    if (hapticsOn()) HapticFeedback.selectionClick();
     final now = _since.elapsedMilliseconds;
+    // Closer together they would run into one long buzz.
+    if (hapticsOn() && now - _lastBuzz >= 40) {
+      _lastBuzz = now;
+      AndroidFeel.buzz('tick');
+    }
     // Faster than this it would be a buzz.
     if (now - _lastTick < 24) return;
     _lastTick = now;
@@ -126,7 +130,7 @@ class DeviceFeedback implements WheelFeedback {
 
   @override
   void press({bool back = false}) {
-    if (hapticsOn()) HapticFeedback.lightImpact();
+    if (hapticsOn()) AndroidFeel.buzz('press');
     if (_since.elapsedMilliseconds - _lastKey < 80) return;
     _sound(stereo() ? PressSound.key : (back ? PressSound.back : PressSound.press));
   }
@@ -160,8 +164,9 @@ class DeviceFeedback implements WheelFeedback {
   void _play(PressSound what, int level) {
     if (level <= 0) return;
     final volume = SoundPart.loudness(level);
+    if (Platform.isAndroid && what == PressSound.wheel) return AndroidFeel.wheel(_take = (_take + 1) % 3, volume);
     // On Android each take needs a player of its own, so there are fewer.
-    final takes = !Platform.isAndroid ? 3 : (what == PressSound.wheel ? 2 : 1);
+    final takes = Platform.isAndroid ? 1 : 3;
     final asset = 'assets/${what.name}_${(_take = (_take + 1) % 3) % takes + 1}.wav';
     final ready = _ready[asset];
     if (ready != null) return ready.play(volume);
@@ -195,6 +200,20 @@ class DeviceFeedback implements WheelFeedback {
       s.then((s) => s.dispose()).ignore();
     }
   }
+}
+
+/// Android's own way to both, in MainActivity.kt. Flutter's buzz is faint, and absent on phones that do not vibrate for
+/// touches, while PhonL has a setting for it. And a music player is too slow for a sound as short as the wheel's.
+abstract final class AndroidFeel {
+  @visibleForTesting
+  static const channel = MethodChannel('phonl/feel');
+
+  static void buzz(String what) => _tell('buzz', what);
+  static void wheel(int take, double volume) => _tell('wheel', {'take': take, 'volume': volume});
+
+  static void _tell(String method, Object about) => channel.invokeMethod<void>(method, about).catchError((Object e) {
+        debugPrint('The phone gives no $method: $e');
+      });
 }
 
 abstract interface class _Sound {

@@ -1,6 +1,6 @@
 // Plays well-known songs in the real app, silently, to see what YouTube's own player allows:
 //   flutter build windows --debug -t tool/youtube_check.dart
-//   phonl.exe <empty folder> [seconds per song] [now|home|signin|labels]
+//   phonl.exe <empty folder> [seconds per song] [now|home|labels]
 // Uses a library of its own in that folder, never the user's. Writes log.txt there.
 import 'dart:async';
 import 'dart:io';
@@ -12,7 +12,6 @@ import 'package:phonl/core/contracts.dart';
 import 'package:phonl/desktop/desktop_window.dart';
 import 'package:phonl/main.dart' as real;
 import 'package:phonl/screens/app.dart';
-import 'package:phonl/screens/account.dart';
 
 const hits = [
   'Rick Astley Never Gonna Give You Up', 'Queen Bohemian Rhapsody', 'The Weeknd Blinding Lights',
@@ -60,20 +59,6 @@ Future<void> main(List<String> args) async {
 
 Future<void> _run(App app, void Function(String) log, int each, String mode) async {
   await Future<void>.delayed(const Duration(seconds: 4));
-  if (mode == 'signin') {
-    unawaited(app.nav.push<void>('YouTube account', (_) => const AccountScreen()));
-    await Future<void>.delayed(const Duration(seconds: 1));
-    app.input.select();
-    log('sign-in page asked for');
-    app.nav.notice.addListener(() => log('said: ${app.nav.notice.value}'));
-    await Future<void>.delayed(const Duration(seconds: 8));
-    // "I have signed in", which nobody did.
-    app.input.select();
-    await Future<void>.delayed(const Duration(seconds: 15));
-    app.input.menu();
-    log('sign-in page left');
-    return;
-  }
   if (mode == 'now') app.openNowPlaying();
   for (final q in mode == 'labels' ? labels : hits) {
     try {

@@ -166,7 +166,7 @@ class SongFinder extends ChangeNotifier {
     final Duration pause;
     try {
       pause = await _look(i, song, () => run == _run);
-      _troubles = 0;
+      if (_got[i] != null) _troubles = 0;
       if (run == _run && _got[i] == null) return _again(run, pause); // another search for the same song
       // YouTube now and then answers a search with nothing at all, so that is believed the second time.
       if (run == _run && song.videoId == null && (_got[i]?.others.isEmpty ?? false) && _got[i]!.track == null && _tries++ == 0) {
@@ -200,11 +200,29 @@ class SongFinder extends ChangeNotifier {
   }
 
   /// What to search for, one after the other until something is surely right. The number of the recording finds the
-  /// upload by the artist's own label, but not every label tells it. 'topic' brings such uploads to the front.
-  List<String> _searches(WantedSong song) {
-    final words = searchWords(song);
-    if (official) return [words, ?song.isrc]; // there each search counts
-    return [?song.isrc, words, if (song.isrc == null && song.artist.isNotEmpty) '$words topic'];
+  /// upload by the artist's own label, but not every label tells it. YouTube Music knows the recordings themselves,
+  /// which YouTube at times leaves out in favor of concerts. 'topic' brings uploads by labels to the front.
+  List<({String words, bool songs})> _searches(WantedSong song) {
+    final words = searchWords(song), named = song.artist.isNotEmpty;
+    ({String words, bool songs}) all(String words) => (words: words, songs: false);
+    final songs = (words: words, songs: true);
+    if (official) return [all(words), if (named) songs, if (song.isrc case final n?) all(n)]; // there each search counts
+    return [
+      if (song.isrc case final n?) all(n),
+      if (named) songs,
+      all(words),
+      if (song.isrc == null && named) all('$words topic'),
+    ];
+  }
+
+  /// YouTube's own search is still there when YouTube Music answers in a way nobody can read. A refusal counts for both.
+  Future<List<Track>> _recordings(String words) async {
+    try {
+      return await _music.recordings(words);
+    } on AppFailure catch (e) {
+      if (e.kind != FailureKind.unknown && e.kind != FailureKind.unavailable) rethrow;
+      return const [];
+    }
   }
 
   /// Fills in song [i], and more when they come with it, or leaves it empty when it takes another search. Answers how
@@ -216,19 +234,25 @@ class SongFinder extends ChangeNotifier {
 
     final lookup = official ? _lookup : null;
     if (song.videoId == null) {
-      final all = _searches(song), at = math.min(_ask, all.length - 1), words = all[at];
-      final found = lookup == null ? await _music.search(words, limit: 15) : await lookup.look(words);
-      final pause = lookup == null ? paces.search : paces.official;
+      final all = _searches(song), at = math.min(_ask, all.length - 1);
+      final (:words, :songs) = all[at];
+      final found = songs
+          ? await _recordings(words)
+          : lookup == null
+              ? await _music.search(words, limit: 15)
+              : await lookup.look(words);
+      final pause = lookup == null || songs ? paces.search : paces.official;
       if (!still()) return pause;
+      if (!songs) _troubles = 0;
       final number = words == song.isrc, last = at == all.length - 1;
       final match = !number
           ? bestMatch(song, {..._seen, ...found}.toList())
           : sameRecording(song, found) ?? (last ? bestMatch(song, _seen) : null);
-      if (match != null && (match.sure || last || found.isEmpty)) {
+      if (match != null && (match.sure || last || found.isEmpty && !songs)) {
         put(i, match);
       } else if (_got[i] == null) {
         // What a search for a number brings besides the recording has nothing to do with the song.
-        if (!number) _seen = found;
+        if (!number) _seen = {..._seen, ...found}.toList();
         _ask = at + 1;
       }
       return pause;

@@ -43,6 +43,15 @@ void main() {
     expect(m.sure, isTrue);
   });
 
+  test('a tour is a live version too', () {
+    final song = w('Last bus home', 'Marlo Finch', 222);
+    for (final title in ['Last bus home (Dome Tour 2026)', 'Last bus home in concert', 'Last bus home ドームツアー']) {
+      expect(bestMatch(song, [t(title, 'Marlo Finch', 222)]).sure, isFalse, reason: title);
+      expect(bestMatch(song, [t(title, 'Marlo Finch', 222), t('Last bus home', 'Marlo Finch', 240)]).track!.title, 'Last bus home', reason: title);
+    }
+    expect(bestMatch(w('Tour de France', 'Marlo Finch', 222), [t('Tour de France', 'Marlo Finch', 222)]).sure, isTrue);
+  });
+
   test('doubt is shown: another version, another length, or no artist', () {
     final song = w('Last bus home', 'Marlo Finch', 222);
     expect(bestMatch(song, [t('Last bus home (Remix)', 'Marlo Finch', 222)]).sure, isFalse);

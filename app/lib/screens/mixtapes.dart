@@ -435,7 +435,7 @@ class _TapeScreenState extends State<TapeScreen> {
       WheelRow('Take off this mixtape', onSelect: () => _takeOff(app, s, t, m)),
     ]);
     return WheelRow(row.label,
-        sub: row.sub, detail: row.detail, playing: here && row.playing, onSelect: row.onSelect, onMore: row.onMore);
+        sub: row.sub, mark: row.mark, detail: row.detail, playing: here && row.playing, onSelect: row.onSelect, onMore: row.onMore);
   }
 
   @override
@@ -476,6 +476,7 @@ class _TapeScreenState extends State<TapeScreen> {
               for (final (i, t) in shown.side(s).indexed)
                 WheelRow(t.title,
                     sub: t.artist,
+                    mark: keptMark(app, t),
                     detail: t.duration > Duration.zero ? clock(t.duration) : null,
                     glyph: (s == TapeSide.a ? i : middle + 1 + i) == _moving ? Glyph.move : null,
                     onSelect: () => _drop(app)),

@@ -16,7 +16,6 @@ import '../core/models.dart';
 import '../data/app_folder.dart';
 import 'film.dart';
 import 'player_page.dart';
-import 'youtube_stage.dart';
 
 /// What the player needs from a web view. Tests replace it with a fake.
 abstract interface class PlayerWeb {
@@ -74,7 +73,7 @@ Future<WebViewController> _newView([
   final view = WebViewController.fromPlatformCreationParams(params);
   try {
     await view.setJavaScriptMode(JavaScriptMode.unrestricted);
-    // Neither YouTube's player nor a sign-in needs the camera or the microphone. Left alone, some systems ask the user.
+    // YouTube's player does not need the camera or the microphone. Left alone, some systems ask the user.
     await view.platform.setOnPlatformPermissionRequest((r) => r.deny().ignore());
     // On the Mac nothing is downloaded unless the app takes care of it.
     if (!Platform.isMacOS) {
@@ -138,7 +137,7 @@ class SystemPlayerWeb implements PlayerWeb {
     final view = await _newView();
     try {
       await view.setBackgroundColor(const Color(0xFF000000));
-      // YouTube's player is a frame in our page. Android keeps the user's sign-in from it unless told otherwise.
+      // YouTube's player is a frame in our page. Android keeps its cookies from it unless told otherwise.
       if (view.platform case final AndroidWebViewController android) {
         await AndroidWebViewCookieManager(const PlatformWebViewCookieManagerCreationParams())
             .setAcceptThirdPartyCookies(android, true);
@@ -224,155 +223,7 @@ class WebFilm implements Film {
   }
 }
 
-final _signInStart =
-    Uri.https('accounts.google.com', '/ServiceLogin', {'service': 'youtube', 'continue': 'https://www.youtube.com/'});
-
-/// WebView2 opens a real browser window for pages that ask for one. Unlike the user's own browser, that
-/// window has the same profile as the player, so a sign-in there counts here.
-class BrowserSignIn implements SignInWindow {
-  BrowserSignIn({required this.onSignedIn});
-  final VoidCallback onSignedIn;
-
-  /// Never on screen. It asks for the window, and looks up whether the user is signed in.
-  Future<WebViewController>? _view;
-  Completer<bool?>? _asked;
-  bool _closed = false;
-
-  Future<WebViewController> _open() async {
-    final view = await _newView(
-        const WindowsWebViewControllerCreationParams(popupWindowPolicy: WindowsPopupWindowPolicy.allow));
-    void answer(bool? v) => _asked?.isCompleted == false ? _asked!.complete(v) : null;
-    await view.setNavigationDelegate(NavigationDelegate(
-      // Google sends those who are signed in straight on to YouTube.
-      onPageStarted: (url) => signInOutcome(url) == true ? answer(true) : null,
-      onPageFinished: (url) => Uri.tryParse(url)?.host == 'accounts.google.com' ? answer(false) : null,
-      onWebResourceError: (e) => e.isForMainFrame ?? true ? answer(null) : null,
-    ));
-    return view;
-  }
-
-  @override
-  Future<void> show() async {
-    final view = await (_view ??= _open());
-    if (_closed) return;
-    await view.runJavaScript('window.open(${jsonEncode('$_signInStart')}, "_blank", "popup,width=480,height=720")');
-  }
-
-  @override
-  Future<bool?> check() async {
-    if (_asked case final a? when !a.isCompleted) return a.future;
-    final asked = _asked = Completer<bool?>();
-    try {
-      final view = await (_view ??= _open());
-      await view.loadRequest(_signInStart);
-      final ok = await asked.future.timeout(const Duration(seconds: 20), onTimeout: () => null);
-      if (ok ?? false) {
-        onSignedIn();
-        final note = _forgetNote(await _profile());
-        if (await note.exists()) await note.delete();
-      }
-      return ok;
-    } catch (e) {
-      debugPrint('The sign-in could not be looked up: $e');
-      return null;
-    } finally {
-      if (!asked.isCompleted) asked.complete(null);
-    }
-  }
-
-  @override
-  void close() {
-    _closed = true;
-    _view?.then((v) => v.platform.closeWebViewSession()).ignore();
-  }
-}
-
-/// Tells the screen around a [SignInView] whose page it shows now, as there is no address bar.
-class SignInPlace extends Notification {
-  const SignInPlace(this.host);
-  final String host;
-}
-
-/// Google's sign-in page, in the same browser profile as the player.
-class SignInView extends StatefulWidget {
-  const SignInView({super.key, required this.onDone});
-
-  /// True when signed in, false when Google refused, null when the page did not open.
-  final ValueChanged<bool?> onDone;
-  @override
-  State<SignInView> createState() => _SignInViewState();
-}
-
-class _SignInViewState extends State<SignInView> {
-  WebViewController? _view;
-  bool _done = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _open();
-  }
-
-  Future<void> _open() async {
-    try {
-      final view = await _newView();
-      if (!mounted) return await view.platform.closeWebViewSession();
-      setState(() => _view = view);
-      await view.setNavigationDelegate(NavigationDelegate(
-        // Schools and companies send their users on to a sign-in page of their own, so any safe site may follow.
-        onNavigationRequest: (r) => !r.isMainFrame || r.url.startsWith('https://') || r.url == 'about:blank'
-            ? NavigationDecision.navigate
-            : NavigationDecision.prevent,
-        onUrlChange: (c) => _look(c.url),
-        onPageStarted: _look,
-      ));
-      await view.setNewWindowDelegate(_newWindow);
-      await view.loadRequest(_signInStart);
-    } catch (e) {
-      debugPrint('The sign-in page did not open: $e');
-      _finish(null);
-    }
-  }
-
-  void _look(String? url) {
-    if (!mounted) return;
-    if (Uri.tryParse(url ?? '')?.host case final host? when host.isNotEmpty) SignInPlace(host).dispatch(context);
-    final to = signInOutcome(url);
-    if (to != null) _finish(to);
-  }
-
-  void _finish(bool? ok) {
-    if (_done || !mounted) return;
-    _done = true;
-    widget.onDone(ok);
-  }
-
-  @override
-  void dispose() {
-    _view?.platform.closeWebViewSession().ignore();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final view = _view;
-    return view == null ? const SizedBox.expand() : WebViewWidget(controller: view);
-  }
-}
-
-/// True once the user is back on YouTube, false when Google refuses this kind of browser, null in between.
-bool? signInOutcome(String? url) {
-  final uri = Uri.tryParse(url ?? '');
-  if (uri == null || !uri.isScheme('https')) return null;
-  if (const {'www.youtube.com', 'm.youtube.com'}.contains(uri.host) && uri.path == '/') return true;
-  if (uri.host == 'accounts.google.com' &&
-      (uri.path.contains('/signin/rejected') || uri.toString().contains('disallowed_useragent'))) {
-    return false;
-  }
-  return null;
-}
-
-/// Throws [AppFailure] when the sign-in may still be there.
+/// Throws [AppFailure] when what YouTube stored may still be there.
 Future<void> forgetWebsites() async {
   await _prepare();
   if (Platform.isWindows) await _forgetNote(await _profile()).create();
@@ -383,6 +234,6 @@ Future<void> forgetWebsites() async {
 void checkForgotten(WebViewDataClearingResult result) {
   if (result.clearedDataTypes.contains(WebViewDataType.cookies)) return;
   throw AppFailure(FailureKind.storage,
-      'Your account could not be removed from this app. Close PhonL, open it again and sign out once more.',
+      'What YouTube stored in this app could not be removed. Close PhonL, open it again and try once more.',
       result.failures);
 }

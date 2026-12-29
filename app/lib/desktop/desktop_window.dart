@@ -59,39 +59,6 @@ Rect? placeOnScreens(String saved, List<Rect> screens) {
   return reachable ? r : null;
 }
 
-/// [now] grown to at least [least] around its middle, as far as [screen] allows.
-Rect roomFor(Rect now, Size least, Rect screen) {
-  final w = min(max(now.width, least.width), max(now.width, screen.width));
-  final h = min(max(now.height, least.height), max(now.height, screen.height));
-  double start(double middle, double size, double from, double to) =>
-      max(from, min(middle - size / 2, to - size));
-  return Rect.fromLTWH(start(now.center.dx, w, screen.left, screen.right),
-      start(now.center.dy, h, screen.top, screen.bottom), w, h);
-}
-
-/// The device's size while something needs more room, as signing in does on macOS.
-class SpareRoom {
-  /// What is needed at the moment. It may be asked for while the device fills the screen, and counts afterwards.
-  Size? least;
-
-  /// Where the device lay before it was enlarged.
-  Rect? before;
-
-  /// Where a device at [now] has to go. Null: it stays.
-  Rect? next(Rect now, List<Rect> screens) {
-    final least = this.least, before = this.before;
-    if (least == null) {
-      this.before = null;
-      return before;
-    }
-    if (before != null || screens.isEmpty) return null;
-    final room = roomFor(now, least, screens.firstWhere((s) => s.contains(now.center), orElse: () => screens.first));
-    if (room.size == now.size) return null;
-    this.before = now;
-    return room;
-  }
-}
-
 /// Where a device that last lay at [spot] belongs on what is left of the [screens]. Null: it is there already.
 Rect? placeAfterBig(Rect now, Rect spot, List<Rect> screens) {
   bool same(Rect a, Rect b) => (a.topLeft - b.topLeft).distance < 2 && (a.bottomRight - b.bottomRight).distance < 2;
@@ -132,9 +99,6 @@ class DesktopWindow with WidgetsBindingObserver implements Housing {
   final List<void Function()> _refreshMenus = [];
   late final native.Menu _menu = _buildMenu(tray: false);
   Timer? _place, _hiding;
-
-  final SpareRoom _spare = SpareRoom();
-  Rect? _enlarged;
 
   /// Where the device lies, or lay before it filled the screen. This is what gets remembered.
   Rect? _spot;
@@ -213,7 +177,7 @@ class DesktopWindow with WidgetsBindingObserver implements Housing {
   }
 
   bool get _loose =>
-      _spare.before == null && !_big.value && !_filling && _window.isVisible && !_window.isMinimized;
+      !_big.value && !_filling && _window.isVisible && !_window.isMinimized;
 
   void _notePlace() {
     if (_app == null || !_loose) return;
@@ -335,7 +299,7 @@ class DesktopWindow with WidgetsBindingObserver implements Housing {
     final now = _bounds.size;
     if (Platform.isWindows) return _window.isMaximized || _drawnAhead(now);
     return isBigOnMac(now,
-        fullScreen: _window.isFullScreen, pocket: (_spare.before == null ? _spot : _enlarged)?.size, screens: _wholeScreens());
+        fullScreen: _window.isFullScreen, pocket: _spot?.size, screens: _wholeScreens());
   }
 
   static List<Size> _wholeScreens() => [
@@ -372,35 +336,14 @@ class DesktopWindow with WidgetsBindingObserver implements Housing {
     if (_app == null) return;
     if (Platform.isWindows) _window.isAlwaysOnTop = _onTop && !_big.value;
     if (_big.value) return;
-    if (spot != null && _spare.before == null && !_window.isMinimized) {
+    if (spot != null && !_window.isMinimized) {
       final place = placeAfterBig(_bounds, spot, _screens());
       if (place != null) _moveTo(place);
     }
-    _fit();
     if (_minimiseLater) {
       _minimiseLater = false;
       _window.minimize();
     }
-  }
-
-  @override
-  void enlarge(Size least) {
-    _spare.least = least;
-    _fit();
-  }
-
-  @override
-  void shrinkBack() {
-    _spare.least = null;
-    _fit();
-  }
-
-  void _fit() {
-    if (_big.value) return;
-    final place = _spare.next(_bounds, _screens());
-    if (place == null) return;
-    _enlarged = _spare.before == null ? null : place;
-    _moveTo(place);
   }
 
   @override

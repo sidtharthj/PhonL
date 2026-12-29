@@ -364,8 +364,8 @@ void main() {
     testWidgets('tuning: turn to move, press to select, hold for options', (t) async {
       final r = rig();
       await showBig(t, r);
-      await turn(t, tuning, 4 * 15.1);
-      expect(row(t), 4);
+      await turn(t, tuning, 3 * 15.1);
+      expect(row(t), 3);
       await t.tapAt(t.getCenter(tuning));
       await settle(t);
       expect(title(r), 'Liked songs');
@@ -459,7 +459,7 @@ void main() {
     final r = rig();
     await showBig(t, r);
     final entries = homeEntries(r.app);
-    expect(entries.length, 8);
+    expect(entries.length, 7);
     for (final e in entries) {
       await t.tap(key(e.title));
       await settle(t);

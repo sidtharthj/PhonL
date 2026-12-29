@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../core/contracts.dart';
 import '../core/models.dart';
+import '../device/marquee.dart';
 import '../device/pixel.dart';
 import '../device/skin.dart';
 import '../device/wheel_list.dart';
@@ -21,6 +22,7 @@ WheelRow trackRow(App app, Track t,
   return WheelRow(
     t.title,
     sub: t.artist,
+    mark: keptMark(app, t),
     detail: detail ?? (t.duration > Duration.zero ? clock(t.duration) : null),
     glyph: glyph,
     playing: playing,
@@ -28,6 +30,9 @@ WheelRow trackRow(App app, Track t,
     onMore: options,
   );
 }
+
+/// Stands before the artist of a song that is on this device.
+Glyph? keptMark(App app, Track t) => (app.downloads?.isKept(t) ?? false) ? Glyph.kept : null;
 
 void openSongOptions(App app, Track t, {VoidCallback? play, List<WheelRow> extra = const []}) {
   // On the stereo the next song can be pressed while the options of another are open.
@@ -81,7 +86,7 @@ class SongHeading extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(track.title, style: pixelText(skin.ink, 23, weight: 600), maxLines: 2, overflow: TextOverflow.ellipsis),
         const SizedBox(height: 2),
-        Text(track.artist, style: readingText(skin.ink, size: 15.5), maxLines: 1, overflow: TextOverflow.ellipsis),
+        MarkedLine(track.artist, style: readingText(skin.ink, size: 15.5), mark: keptMark(AppScope.of(context), track)),
       ]),
     );
   }
@@ -175,7 +180,7 @@ class LibraryTracks extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     return ListenableBuilder(
-      listenable: Listenable.merge([app.library, app.player.state]),
+      listenable: Listenable.merge([app.library, app.player.state, app.downloads?.kept]),
       builder: (_, _) {
         final list = tracks(app.library);
         final to = target, on = alreadyOn(app, to);
@@ -286,7 +291,7 @@ class _LoadedTracksState extends State<LoadedTracks> {
     }
     final to = widget.target, many = to == null && got.tracks.length > 1, keeps = many && app.downloads != null;
     return ListenableBuilder(
-      listenable: Listenable.merge([app.library, app.player.state]),
+      listenable: Listenable.merge([app.library, app.player.state, app.downloads?.kept]),
       builder: (_, _) {
         final on = alreadyOn(app, to);
         return WheelList(

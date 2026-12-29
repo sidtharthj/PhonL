@@ -49,6 +49,10 @@ class FakeMusic implements MusicSource {
     return songs;
   }
 
+  /// YouTube Music has the same.
+  @override
+  Future<List<Track>> recordings(String query, {int limit = 15}) => search(query, limit: limit);
+
   @override
   bool ownsLink(Uri uri) => uri.host.endsWith('youtube.com');
   @override

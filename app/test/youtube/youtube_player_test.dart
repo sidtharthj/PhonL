@@ -252,12 +252,4 @@ void main() {
     expect(r.player.position - before, lessThan(const Duration(seconds: 1)));
   });
 
-  test('sign-in outcome', () {
-    expect(signInOutcome('http://www.youtube.com/'), isNull);
-    expect(signInOutcome('https://www.youtube.com/'), isTrue);
-    expect(signInOutcome('https://accounts.google.com/v3/signin/rejected?continue=x'), isFalse);
-    expect(signInOutcome('https://accounts.google.com/v3/signin/identifier?continue=https%3A%2F%2Fwww.youtube.com%2F'), isNull);
-    expect(signInOutcome('https://evil.com/?https://www.youtube.com/'), isNull);
-    expect(signInOutcome(null), isNull);
-  });
 }

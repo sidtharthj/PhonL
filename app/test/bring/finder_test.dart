@@ -12,8 +12,17 @@ Track t(String id, [String title = 'Song', String artist = 'Marlo Finch']) =>
 WantedSong w(String title) => WantedSong(title: title, artist: 'Marlo Finch', duration: const Duration(minutes: 3));
 
 class _Music implements MusicSource {
-  final asked = <String>[];
+  final asked = <String>[], askedForSongs = <String>[];
   FutureOr<List<Track>> Function(String q)? answer;
+
+  /// What YouTube Music has, which is nothing unless a test says so.
+  FutureOr<List<Track>> Function(String q)? known;
+  @override
+  Future<List<Track>> recordings(String query, {int limit = 15}) async {
+    askedForSongs.add(query);
+    return await known?.call(query) ?? const [];
+  }
+
   @override
   Future<List<Track>> search(String query, {int limit = 25}) async {
     asked.add(query);
@@ -314,6 +323,43 @@ void main() {
       expect(music.asked, ['Marlo Finch One', 'Marlo Finch One topic']);
       expect((f.songs.single.id, f.stateOf(0)), ('youtube:right', SongState.found));
       expect(f.matchOf(0)!.others, contains(cover));
+    });
+
+    test('YouTube Music is asked first, and what it surely has needs no other search', () async {
+      music.known = (_) => [label('right')];
+      final f = make([w('One')]);
+      await run(f);
+      expect((music.askedForSongs.join(), music.asked.length, f.songs.single.id), ('Marlo Finch One', 0, 'youtube:right'));
+    });
+
+    test('when YouTube Music cannot be read, the usual search does it; a refusal ends it', () async {
+      music.known = (_) => throw const AppFailure(FailureKind.unknown, 'Unreadable.');
+      final f = make([w('One'), w('Two'), w('Three'), w('Four')]);
+      await run(f);
+      expect((f.finished, f.where(SongState.found).length, music.asked.length), (true, 4, 4));
+      music.known = (_) => throw const AppFailure(FailureKind.rateLimited, 'Wait.');
+      final g = make([w('One')]);
+      await run(g);
+      expect(g.done, 0);
+      expect(g.trouble, isA<AppFailure>());
+      expect(music.asked, hasLength(4));
+    });
+
+    test('a concert does not take the place of the recording', () async {
+      const song = WantedSong(title: '踊り子', artist: 'Vaundy', duration: Duration(seconds: 229));
+      Track by(String id, String title, int s, {bool label = false}) => Track(
+          id: 'youtube:$id', title: title, artist: 'Vaundy', duration: Duration(seconds: s), credits: label ? (names: 'Vaundy', many: false) : null);
+      music.answer = (_) => [
+            by('film', '【第75回NHK紅白歌合戦 歌唱曲】踊り子 / Vaundy：MUSIC VIDEO', 246),
+            by('dome', '踊り子 (DOME TOUR 2026 "SILENCE")', 235),
+          ];
+      final f = make([song]);
+      await run(f);
+      expect((f.songs.single.id, f.stateOf(0)), ('youtube:film', SongState.unsure), reason: 'without YouTube Music');
+      music.known = (_) => [by('own', '踊り子 - odoriko', 231, label: true), by('other', 'mabataki', 244, label: true)];
+      final g = make([song]);
+      await run(g);
+      expect((g.songs.single.id, g.stateOf(0)), ('youtube:own', SongState.found));
     });
 
     test('the official search spends a second one on the number only in doubt', () async {

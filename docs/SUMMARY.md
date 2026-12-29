@@ -1,6 +1,6 @@
 # PhonL: summary
 
-Last updated: 29 Dec 2026. Version 2.8.1.
+Last updated: 30 Dec 2026. Version 2.9.0.
 
 ## Where things are
 
@@ -16,17 +16,9 @@ Last updated: 29 Dec 2026. Version 2.8.1.
   The system's sandbox keeps the app from starting a program from outside. The idea: put `yt-dlp_macos` into the app when GitHub builds it.
   Until then the Mac app shows no downloads.
 
-- **More for 2.8.1**, from trying 2.8.0 on an Android phone. The version is published once these are in:
-  - A small download symbol on the rows of downloaded songs, in front of the artist's name and below the first letter of the title. When the
-    artist's name is too long, only the name scrolls and the symbol stays.
-  - Vibration does nothing on the phone. Probable cause: `HapticFeedback` follows the phone's own setting for touch vibration, and its
-    `selectionClick` is too faint to feel on many phones. The idea: use the vibrator directly from `MainActivity.kt`. The permission is there.
-  - The wheel sounds too muffled on Android and has to come out more against the rest. The buttons are fine as they are.
-  - The About page goes. The version is still shown on the Updates page.
-  - Seven more themes, at the end of `Skin.all`: three of one tone like Tuxedo, two of two tones like Sailor, and two with the mood of a dark
-    theme that are not black.
+## New in 2.9.0
 
-## New in 2.8.1
+What was begun as 2.8.1 is in here too; there was no release of that name.
 
 - **A press on a song opens its menu**, by touch, by the centre button and on the stereo, so that it never interrupts what plays. Play is the
   first row, so two presses play it (`trackRow`, `SongOptions.play`). Where a song is being chosen for a mixtape or an import, a press still
@@ -39,6 +31,21 @@ Last updated: 29 Dec 2026. Version 2.8.1.
   YouTube's own mix when that has nothing (`YouTubeSource.related`, `lib/source/song_radio.dart`). The page Similar songs is gone.
 - **Add to queue** puts a song after those already added and before the rest of the queue, also with shuffle (`_Entry.added`).
 - `tool/similar_check.dart` tries all this in the real app.
+- **Downloaded songs keep their cover** as a `.jpg` beside the sound (`Downloads.coverOf`), for the screen (`ArtStore.kept`) and for Android's
+  notification. Songs from before get theirs at the next start with a connection.
+- **A small sign before the artist** marks a song that is on this device (`Glyph.kept`, `WheelRow.mark`, `keptMark`). An artist's name that is too
+  long now travels like a long title, and the sign stays (`MarkedLine`).
+- **An import looks among the recordings YouTube Music knows first** (`MusicSource.recordings`). YouTube's own search left out the studio
+  version of some songs, and a concert took its place. "Tour" and "concert" in a title now count as live. When YouTube Music cannot be read,
+  the usual search does it alone. `flutter test tool/match_check.dart --dart-define=SET=concerts` tries it for real.
+- **Tuxedo is the theme to begin with** (`Skin.usual`), also for those who never chose one. Field blue was it before.
+- **Seven themes**, 13 in all: Pearl, Espresso and Pine of one tone; Bumblebee and Flamingo of two; Dusk and Slate dark, but not black.
+  **Six more label colors**, 12 in all. An older PhonL shows the new ones as Chalk.
+- **Android: vibration and the wheel's sound** go through `MainActivity.kt` (`AndroidFeel`, channel `phonl/feel`). Flutter's own buzz follows the
+  phone's setting for touches. This one counts as media and has its own switch in the settings. The wheel has louder, longer takes for phones
+  (`wheel_phone_*.wav`) and a `SoundPool`, as a music player was too slow for it.
+- **Gone:** the About page, and the YouTube account page with everything behind it. Signing in is for the sync (Google) and for importing
+  playlists (Google and Spotify). YouTube's own player is always a guest. A sign-in left from before is ended once, at the first start.
 
 ## New in 2.8.0
 
@@ -61,8 +68,8 @@ Last updated: 29 Dec 2026. Version 2.8.1.
     about 26 MB for 3:30). `lib/youtube/file_picture.dart` keeps it in step with the sound. `film.dart` shows it with Flutter's video package, and
     on Windows with the web view, because the package for Windows failed on these files.
   - `lib/source/yt_dlp.dart` gets the sound with yt-dlp and without an account. On Windows the app fetches `yt-dlp.exe` from its makers' page on GitHub when it first starts, compares it with their checksum, keeps it in `tools`
-    in its folder and looks for a newer one every two weeks. In the Android app it is built in (`youtubedl-android`, GPL-3.0), and renewed the
-    same way; `proguard-rules.pro` keeps what it looks up by name. After a refusal the newest yt-dlp is fetched and tried once.
+    in its folder and looks for a newer one every two weeks. In the Android app it is built in (`youtubedl-android`, GPL-3.0), and that package
+    renews it over HTTPS, without comparing a checksum; `proguard-rules.pro` keeps what it looks up by name. After a refusal the newest yt-dlp is fetched and tried once.
   - `lib/data/downloads.dart` fetches one song at a time and keeps them in `downloads` in the app's folder. The row is
     remembered when the app closes (`waiting.json`). Neither sync nor backups take downloads along.
   - `PlayerSnapshot.inYouTube` tells whether the current song needs YouTube's player. Being a YouTube song is not enough any more.
@@ -229,14 +236,13 @@ Last updated: 29 Dec 2026. Version 2.8.1.
 - `lib/audio/device_player.dart` owns the queue. `routing_engine.dart` sends a song to the local engine or the YouTube player.
 - `lib/youtube/`: the official IFrame player in a web view, for the video and as a second way to the sound, and the videos of downloaded songs.
 - `lib/stereo/`: the full-screen face. `lib/screens/device_app.dart` chooses between it and `lib/device/device_shell.dart`.
-- `lib/desktop/`: window and tray. `lib/screens/account.dart`: signing in.
+- `lib/desktop/`: window and tray. `lib/sync/` and `lib/bring/`: the sync and the playlists, the only parts with a sign-in.
 
 ## Good to know about YouTube
 
 - Songs play from a file in PhonL's own player, also in the background. YouTube's player is there for the video, and for when the sound cannot
   be fetched.
-- That player shows YouTube's adverts, unless the account signed in is free of them.
-- Signing in happens on Google's page, on Windows in a browser window beside the app. PhonL never sees the password.
+- That player shows YouTube's adverts, and is always a guest.
 - The user's own files also play in the background, on Windows and Mac from the tray or menu bar.
 
 ## Decisions
@@ -248,20 +254,19 @@ Last updated: 29 Dec 2026. Version 2.8.1.
 
 ## Open points
 
-- Android was tried on an emulator only, never on a real phone.
-  Two real songs in a row there from their sound alone have not been seen yet, as YouTube refused the second each time.
+- Two real songs in a row there from their sound alone have not been seen yet, as YouTube refused the second each time.
 - YouTube may still refuse a download with its robot check; the wait after that is a guess.
-- Spotify links were read from real pages, but a whole import from one, and the sign-in for a long playlist, were not tried in the app yet.
-- YouTube sign-in: Google may refuse to sign in inside an app. The app then says so. Not tried with a real account.
-- Windows: a web page inside the app was blank in a few of many starts. Signing in no longer depends on that; songs did not show it.
-- Mac: the system may keep the sign-in from YouTube's player, which would then play as a guest.
-- The sync and the two sign-ins for playlists were only tried against stand-ins. They need the owner's keys, see `docs/KEYS.md`.
+- The Spotify sign-in for a long playlist was not tried in the app yet.
+- Windows: a web page inside the app was blank in a few of many starts. Songs did not show it.
+- The two sign-ins for playlists were only tried against stand-ins. They need the owner's keys, see `docs/KEYS.md`.
 - YouTube Music's private library songs and Watch later cannot be read through Google's interface.
 - Widescreen videos have black bars in a small window: YouTube's player may not be less than 200 pixels high.
 - The web version waits, as decided in December 2026.
 
 ## Checked
 
+- 2.8.0 on the owner's Android phone, 30 Dec 2026: songs go on with the screen locked, with a small gap between two; downloads play offline; of five
+  songs from a Spotify link four were right, and the fifth was a concert version, which 2.9.0 fixes.
 - Sound only, 29 Dec 2026, 915 automated tests pass. The real app on Windows, started from nothing: a song was heard after 6 seconds and took
   1.6 MB; downloaded with its video (26 MB), it played, went to 2:00, and the video was seen beside the sound.
 - The same on the Android emulator, release build. The video of a downloaded song was seen there. The first sound took longer than 45 seconds
@@ -355,8 +360,8 @@ Last updated: 29 Dec 2026. Version 2.8.1.
 - 2.6.0: signing in to Google or Spotify for playlists, and the way back into the Android app from Spotify's page.
 - 2.5.1 on Android: only its signature, version and contents were looked at.
 - 2.3 on the Mac: the full screen's animation, switching during a song, and typing after coming back.
-- A real phone, unplugging headphones, calls, vibration, battery use.
-- Mac: a YouTube song playing to the end, how the music and the tape sounds are heard, dragging and resizing, menu bar icon, sign-in, own files.
+- On a real phone: unplugging headphones, calls, battery use.
+- Mac: a YouTube song playing to the end, how the music and the tape sounds are heard, dragging and resizing, menu bar icon, own files.
 - Windows: clicking through the tray menu, other display scalings, a second monitor.
 
 ## Before sharing beyond personal use

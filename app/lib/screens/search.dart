@@ -186,7 +186,7 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget build(BuildContext context) {
     final app = AppScope.of(context), skin = SkinScope.of(context);
     return ListenableBuilder(
-      listenable: Listenable.merge([app.library, app.player.state]),
+      listenable: Listenable.merge([app.library, app.player.state, app.downloads?.kept]),
       builder: (_, _) {
         final found = _found, to = widget.target, on = alreadyOn(app, to);
         final waiting = _asked != null && found == null && _error == null;

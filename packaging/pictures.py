@@ -58,10 +58,34 @@ save(hero, DOCS / "device.png")
 for name in ("stereo", "stereo_song"):
     save(shot(name).convert("RGB").resize((1536, 864), Image.LANCZOS), DOCS / f"{name}.png")
 
-colors = card((1400, 400))
-for i in range(6):
-    d = device(shot(f"color_{i}"), 320)
-    put(colors, d, 60 + round(i * (1280 - d.width) / 5), 36, 10)
+# Three pages side by side, for each part of the README.
+for name, pages in {
+    "songs": ("menu", "queue", "kept"),
+    "lists": ("bring", "found", "sync"),
+    "yours": ("downloads", "sounds", "sleep"),
+}.items():
+    row = card((1400, 680))
+    for i, page in enumerate(pages):
+        d = device(shot(page), 570)
+        put(row, d, round(700 + (i - 1) * 440 - d.width / 2), 48)
+    save(row, DOCS / f"{name}.png")
+
+# Every label, the cassettes cut out of the black they were drawn on.
+labels, tapes = card((1400, 580)), shot("labels").convert("RGB")
+seen = tapes.convert("L").point(lambda v: 255 if v > 0 else 0)
+tapes = tapes.convert("RGBA")
+tapes.putalpha(seen)
+tapes = tapes.crop(seen.getbbox())
+put(labels, tapes, (1400 - tapes.width) // 2, (580 - tapes.height) // 2, 8)
+save(labels, DOCS / "labels.png")
+
+# Tuxedo first, as the app starts in it. Seven above, the others below them in the gaps.
+colors, many, top = card((1400, 620)), len(list(SHOTS.glob("store_color_*.png"))), 7
+order = [4] + [i for i in range(many) if i != 4]
+for i, skin in enumerate(order):
+    d, below = device(shot(f"color_{skin}"), 262), i >= top
+    step = (1280 - d.width) / (top - 1)
+    put(colors, d, round(60 + (i - top + 0.5 if below else i) * step), 318 if below else 32, 10)
 save(colors, DOCS / "colors.png")
 
 # The deck, moving. One palette for all, or the colors would flicker.

@@ -194,42 +194,4 @@ void main() {
     }
   });
 
-  testWidgets('Google\'s page has the screen to itself, and the song goes on', (t) async {
-    final stage = FakeStage(), r = rig(stage);
-    await show(t, r, size: const Size(412, 915));
-    await t.tap(find.text('YouTube account'));
-    await settle(t);
-    await t.tap(find.text('Sign in to YouTube'));
-    await settle(t);
-    expect((view(t).shown, find.text('Google').evaluate().length), (false, 1));
-    r.app.input.menu();
-    r.app.input.menu();
-    await settle(t);
-    expect((r.player.calls.length, r.player.state.value.status), (0, PlayerStatus.playing));
-  });
-
-  testWidgets('the account: refused, signed in, signed out', (t) async {
-    final stage = FakeStage()..active.value = false;
-    final r = Rig(youtube: stage);
-    await show(t, r);
-    expect(find.text('Guest'), findsOneWidget);
-    await t.tap(find.text('YouTube account'));
-    await settle(t);
-    expect(find.text('Sign out'), findsNothing);
-    await t.tap(find.text('Sign in to YouTube'));
-    await settle(t);
-    expect(find.text('Google'), findsOneWidget);
-    stage.done!(false);
-    await settle(t);
-    expect(r.app.nav.notice.value, startsWith('Google refused'));
-    expect(find.text('You are a guest'), findsOneWidget);
-    await t.tap(find.text('Sign in to YouTube'));
-    await settle(t);
-    stage.done!(true);
-    await settle(t);
-    expect(find.text('You are signed in'), findsOneWidget);
-    await t.tap(find.text('Sign out'));
-    await settle(t);
-    expect((stage.signedOut, find.text('You are a guest').evaluate().length), (1, 1));
-  });
 }

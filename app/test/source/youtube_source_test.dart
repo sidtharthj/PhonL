@@ -141,6 +141,40 @@ void main() {
     });
   });
 
+  group('songs only', () {
+    Map<String, Object?> column(List<String> all) =>
+        {'musicResponsiveListItemFlexColumnRenderer': {'text': {'runs': [for (final s in all) {'text': s}]}}};
+    Map<String, Object?> row(String? id, String title, List<String> about) => {
+          'musicResponsiveListItemRenderer': {
+            if (id != null) 'playlistItemData': {'videoId': id},
+            'flexColumns': [column([title]), column(about), column(['291M plays'])],
+          }
+        };
+
+    test('come from YouTube Music, as uploads by the artist', () async {
+      final f = FakeHost((_) => json({'contents': [
+            row('aaaaaaaaaaa', '踊り子 - odoriko', ['Vaundy', ' • ', 'odoriko', ' • ', '3:51']),
+            row('bbbbbbbbbbb', 'Numb', ['Arc North', ', ', 'Mina', ' • ', 'Numb', ' • ', '2:11']),
+            row(null, 'Gone', ['Band', ' • ', 'Album', ' • ', '3:00']),
+            row('ccccccccccc', 'No length', ['Band', ' • ', 'Album']),
+          ]}));
+      final found = await YouTubeSource(client: f.client).recordings(' Vaundy 踊り子 ');
+      expect([for (final t in found) (t.id, t.title, t.artist, t.duration.inSeconds, t.credits?.names)], [
+        ('youtube:aaaaaaaaaaa', '踊り子 - odoriko', 'Vaundy', 231, 'Vaundy'),
+        ('youtube:bbbbbbbbbbb', 'Numb', 'Arc North, Mina', 131, 'Arc North, Mina'),
+      ]);
+      expect(f.requests.single.url.toString(), startsWith('https://music.youtube.com/youtubei/v1/search'));
+      expect((jsonDecode(f.requests.single.body) as Map)['query'], 'Vaundy 踊り子');
+    });
+
+    test('nothing is asked for nothing, and a refusal is told', () async {
+      final f = FakeHost((_) => http.Response('', 429));
+      expect(await YouTubeSource(client: f.client).recordings('  '), isEmpty);
+      await expectLater(YouTubeSource(client: f.client).recordings('x'), failsWith(FailureKind.rateLimited));
+      expect(f.requests, hasLength(1));
+    });
+  });
+
   group('a refusal is final: nothing is sent after it', () {
     final signIn = player(status: 'LOGIN_REQUIRED', reason: 'Sign in to confirm you’re not a bot');
     for (final (name, make, kind) in <(String, FakeHost Function(), FailureKind)>[

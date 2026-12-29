@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -17,8 +18,11 @@ typedef ArtLoader = Future<Uint8List> Function(String url);
 
 /// Fetches covers and keeps recent ones in memory, both as bytes and as tone maps.
 class ArtStore {
-  ArtStore({ArtLoader? load}) : _load = load ?? _fetch;
+  ArtStore({ArtLoader? load, this.kept}) : _load = load ?? fetch;
   final ArtLoader _load;
+
+  /// The file of a cover that lies on this device, by its address.
+  final String? Function(String url)? kept;
   final _bytes = <String, Future<Uint8List>>{};
   final _tones = <(String, int), Future<Uint8List>>{};
 
@@ -36,7 +40,7 @@ class ArtStore {
       uri.port == 443 &&
       const {'img.youtube.com', 'i.ytimg.com'}.contains(uri.host);
 
-  static Future<Uint8List> _fetch(String url) async {
+  static Future<Uint8List> fetch(String url) async {
     final uri = Uri.parse(url);
     if (!isCover(uri)) throw FormatException('not a YouTube cover', url);
     final client = http.Client();
@@ -67,7 +71,16 @@ class ArtStore {
     return made;
   }
 
-  Future<Uint8List> original(String url) => _cached(_bytes, url, 10, () async => _checked(await _load(url)));
+  Future<Uint8List> original(String url) => _cached(_bytes, url, 10, () async {
+        if (kept?.call(url) case final path?) {
+          try {
+            return await _checked(await File(path).readAsBytes());
+          } catch (e) {
+            debugPrint('A cover on this device could not be read: $e');
+          }
+        }
+        return _checked(await _load(url));
+      });
 
   static Future<Uint8List> _checked(Uint8List bytes) async {
     final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);

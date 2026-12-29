@@ -9,6 +9,9 @@ import 'models.dart';
 abstract interface class MusicSource {
   Future<List<Track>> search(String query, {int limit = 25});
 
+  /// Like [search], but among the songs of artists and their labels only: neither videos nor what others made of them.
+  Future<List<Track>> recordings(String query, {int limit = 15});
+
   /// Whether a pasted link belongs to this source. Asks nobody.
   bool ownsLink(Uri uri);
 

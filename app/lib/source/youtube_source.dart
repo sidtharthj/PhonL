@@ -152,43 +152,62 @@ class YouTubeSource implements MusicSource {
     }
   }
 
+  static const _musicHost = 'music.youtube.com', _musicClient = ('WEB_REMIX', '1.20250101.01.00');
+
+  Future<Object?> _ask(YouTubeGuard guard, String host, (String, String) client, String what, Map<String, Object?> body) async {
+    final r = await guard
+        .post(Uri.https(host, '/youtubei/v1/$what', {'prettyPrint': 'false'}),
+            headers: {'content-type': 'application/json', 'origin': 'https://$host'},
+            body: jsonEncode({
+              'context': {'client': {'clientName': client.$1, 'clientVersion': client.$2, 'hl': 'en'}},
+              ...body,
+            }))
+        .timeout(const Duration(seconds: 20));
+    if (r.statusCode != 200) throw statusFailure(_name, r.statusCode);
+    return jsonDecode(utf8.decode(r.bodyBytes));
+  }
+
+  Track _song(RadioSong s, {bool label = false}) => Track(
+        id: 'youtube:${s.id}',
+        title: _text(s.title, 'Untitled'),
+        artist: _artist(s.artist),
+        duration: s.duration,
+        artUrl: youTubeCover(s.id),
+        link: youTubePage(s.id),
+        credits: label ? (names: _artist(s.artist), many: false) : null,
+      );
+
+  @override
+  Future<List<Track>> recordings(String query, {int limit = 15}) async {
+    if (query.trim().isEmpty || limit <= 0) return const [];
+    final guard = YouTubeGuard(_client);
+    try {
+      // The odd word is YouTube Music's own for 'songs only'.
+      final answer = await _ask(guard, _musicHost, _musicClient, 'search',
+          {'query': query.trim(), 'params': 'EgWKAQIIAWoKEAkQBRAKEAMQBA=='});
+      return {for (final s in readSongs(answer)) if (isYouTubeId(s.id)) _song(s, label: true)}.take(limit).toList();
+    } catch (e) {
+      throw guard.refusal ?? youTubeTrouble(e);
+    }
+  }
+
   @override
   Future<List<Track>> related(Track seed) async {
     final id = _videoId(seed.id), guard = YouTubeGuard(_client);
-    Future<List<Track>> ask(String host, String client, String version, String list) async {
-      final r = await guard
-          .post(Uri.https(host, '/youtubei/v1/next', {'prettyPrint': 'false'}),
-              headers: {'content-type': 'application/json', 'origin': 'https://$host'},
-              body: jsonEncode({
-                'context': {'client': {'clientName': client, 'clientVersion': version, 'hl': 'en'}},
-                'videoId': id,
-                'playlistId': '$list$id',
-              }))
-          .timeout(const Duration(seconds: 20));
-      if (r.statusCode != 200) throw statusFailure(_name, r.statusCode);
-      return {
-        for (final s in readRadio(jsonDecode(utf8.decode(r.bodyBytes))))
-          if (isYouTubeId(s.id) && s.id != id)
-            Track(
-              id: 'youtube:${s.id}',
-              title: _text(s.title, 'Untitled'),
-              artist: _artist(s.artist),
-              duration: s.duration,
-              artUrl: youTubeCover(s.id),
-              link: youTubePage(s.id),
-            ),
-      }.toList();
+    Future<List<Track>> ask(String host, (String, String) client, String list) async {
+      final answer = await _ask(guard, host, client, 'next', {'videoId': id, 'playlistId': '$list$id'});
+      return {for (final s in readRadio(answer)) if (isYouTubeId(s.id) && s.id != id) _song(s)}.toList();
     }
 
     try {
       // YouTube Music knows songs from other videos, and what goes with them.
       try {
-        final found = await ask('music.youtube.com', 'WEB_REMIX', '1.20250101.01.00', 'RDAMVM');
+        final found = await ask(_musicHost, _musicClient, 'RDAMVM');
         if (found.isNotEmpty) return found;
       } catch (e) {
         if (guard.refusal != null || errorFailure(_name, e).kind == FailureKind.offline) rethrow;
       }
-      return await ask('www.youtube.com', 'WEB', '2.20250101.00.00', 'RD');
+      return await ask('www.youtube.com', ('WEB', '2.20250101.00.00'), 'RD');
     } catch (e) {
       throw guard.refusal ?? youTubeTrouble(e);
     }

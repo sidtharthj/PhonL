@@ -11,11 +11,11 @@ it downloaded, so copy `%LOCALAPPDATA%\SoundLounge\downloads` first if you want 
 
 ## What the app protects
 
-- **Your Google account.** You sign in on Google's own page. PhonL never sees the password, and it does
-  not read or send the cookies. They stay in the app's own browser data on this device, and Android leaves them
-  out of backups and moves to a new phone. Signing out deletes them, and says so when it could not.
+- **Your accounts.** PhonL needs none. You sign in only for the sync or to bring in your own playlists, on Google's or Spotify's own page in your
+  own browser, so PhonL never sees the password. YouTube's player inside the app is always a guest. Up to version 2.8 it could be
+  signed in; 2.9 ends such a sign-in and deletes its cookies when it first starts.
 - **Your playlists.** In builds that have [keys](docs/KEYS.md) for it, you can sign in to have your YouTube or Spotify playlists
-  read. You do that in your own browser. PhonL may only read them, keeps the sign-in in memory and never on disk, and
+  read. PhonL may only read them, keeps the sign-in in memory and never on disk, and
   forgets it when it closes or you sign out. Playlist files are read on the device and sent nowhere;
   to find a song, its title and artist are searched for on YouTube.
 - **Your sync.** Only in builds with those keys, and only once you sign in to it. Google then lets PhonL see the files it has made itself in
@@ -24,13 +24,16 @@ it downloaded, so copy `%LOCALAPPDATA%\SoundLounge\downloads` first if you want 
   app's own storage. PhonL's backup file and Android's backups leave it out, and so does the move to a new phone; Time Machine on a Mac does not. What comes back from the folder is checked like a
   backup from a stranger, as other apps that you let into your Drive can change it. Google can read what is in the folder; it is not encrypted beyond what Google does.
 - **Your files.** The app only reads the songs you add. Backups and mixtape codes do not contain where they are.
-- **Downloads.** Songs come only from YouTube's own servers, only as sound, and are looked at before they are kept. They stay in the app's
-  folder on this device, and uninstalling with everything takes them away.
+- **Downloads.** Songs come only from YouTube's own servers, as sound, and with the video only when you ask for it. They are looked at before they
+  are kept. They and their covers stay in the app's folder on this device, and uninstalling with everything takes them away.
+- **yt-dlp**, the program that fetches the sound. On Windows the app takes it from its makers' releases on GitHub, over HTTPS, and only when it has the
+  SHA-256 they give for it. In the Android app it is built in, and newer versions come from the same place over HTTPS, but there no
+  checksum is compared. The Mac app does not have it.
 - **What others send you.** Mixtape codes, backups and playlist files are checked for size and content. The app rebuilds the
   addresses in them from the video's id, so they cannot send you, or the app, anywhere else. A backup sets only looks,
   sounds and past searches. A file that calls itself a song but does not begin like one is not opened.
-- **The connection.** HTTPS only, except for the page on your own computer that Spotify's sign-in comes back to. The app itself talks to YouTube, to GitHub to ask for a newer version, which can be turned off,
-  and to Google's or Spotify's interface only after you sign in to the sync or to read your playlists. It has no usage statistics or adverts of its own. YouTube's player sees what Google's player sees on any website.
+- **The connection.** HTTPS only, except for the page on your own computer that Spotify's sign-in comes back to. The app itself talks to YouTube and YouTube Music, to GitHub to ask for a newer version, which can be turned off, and for yt-dlp,
+  to Spotify when you open a Spotify link, and to Google's or Spotify's interface only after you sign in to the sync or to read your playlists. It has no usage statistics or adverts of its own. YouTube's player sees what Google's player sees on any website.
 
 - **Updates.** The app only takes a new version from this repository's releases, over HTTPS, and only when the file
   has the length and the SHA-256 that GitHub gives for it, looked at again right before it is installed. Nothing is installed until you press the button. Android

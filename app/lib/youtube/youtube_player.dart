@@ -2,7 +2,6 @@
 library;
 
 import 'dart:async';
-import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -331,18 +330,6 @@ class YouTubePlayer implements YouTubeStage, AudioEngine {
     _active.value = false;
     _errors.add(f);
   }
-
-  // ---- Account ------------------------------------------------------------------
-
-  @override
-  Widget signInPage({required ValueChanged<bool?> onDone}) => SignInView(onDone: (ok) {
-        // The open player still belongs to nobody.
-        if (ok ?? false) _drop();
-        onDone(ok);
-      });
-
-  @override
-  SignInWindow? signInWindow() => Platform.isWindows ? BrowserSignIn(onSignedIn: _drop) : null;
 
   @override
   Future<void> signOut() async {

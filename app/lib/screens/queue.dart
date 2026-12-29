@@ -18,7 +18,7 @@ class QueueScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppScope.of(context), skin = SkinScope.of(context);
     return ListenableBuilder(
-      listenable: Listenable.merge([app.player.state, app.similar.asking]),
+      listenable: Listenable.merge([app.player.state, app.similar.asking, app.downloads?.kept]),
       builder: (_, _) {
         final s = app.player.state.value;
         if (s.queue.isEmpty) {
@@ -61,5 +61,5 @@ WheelRow queueRow(App app, PlayerSnapshot s, int i) {
     }),
   ]);
   return WheelRow(row.label,
-      sub: row.sub, detail: row.detail, playing: i == s.index, onSelect: row.onSelect, onMore: row.onMore);
+      sub: row.sub, mark: row.mark, detail: row.detail, playing: i == s.index, onSelect: row.onSelect, onMore: row.onMore);
 }

@@ -259,7 +259,7 @@ class _Deck extends StatelessWidget {
         // One size for a whole row. Short names where the keys are narrow.
         final perRow = l.tall ? (entries.length + 1) ~/ 2 : entries.length;
         final room = (l.keys.width + gap) / perRow - gap - 15 * u, least = math.max(13.0, 14 * u), most = least * 1.16 * grow;
-        final long = keyText(entries.map((e) => e.long), room, least: math.max(13.0, 13 * u), most: most);
+        final long = keyText(entries.map((e) => e.title), room, least: math.max(13.0, 13 * u), most: most);
         final named = long ?? keyText(entries.map((e) => e.short ?? e.title), room, least: 12, most: most) ?? 12;
         final side = l.tall ? (l.keys.width + gap) / 7 - gap : l.keys.width * 0.36 / 4 - gap;
         final signed = keyText(const ['Shuffle', 'Options'], side - 11 * u, least: 12, most: least * grow) ?? 12;
@@ -271,7 +271,7 @@ class _Deck extends StatelessWidget {
             ]);
         Widget preset(HomeEntry e) =>
             FrontKey(
-            label: e.title, text: long == null ? e.short ?? e.title : e.long, size: named, u: u, lit: here == e.name, onTap: () => _go(e));
+            label: e.title, text: long == null ? e.short ?? e.title : e.title, size: named, u: u, lit: here == e.name, onTap: () => _go(e));
 
         final s = app.player.state.value, t = s.current, liked = t != null && app.library.isLiked(t.id);
         final playing = s.status == PlayerStatus.playing || s.status == PlayerStatus.loading;

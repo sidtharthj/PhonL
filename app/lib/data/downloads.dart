@@ -22,6 +22,9 @@ abstract interface class SongFetcher {
       {required void Function(double done) onProgress, required bool Function() stopped, bool picture = false});
 }
 
+/// Gets the picture at an address.
+typedef CoverFetcher = Future<Uint8List> Function(String url);
+
 enum DownloadStage { none, waiting, running, done, failed }
 
 /// [between] two songs, so that YouTube is not hurried. After a refusal and without a connection everything waits,
@@ -37,7 +40,7 @@ typedef DownloadBreak = ({AppFailure why, DateTime until});
 /// A refusal is never argued with. The song goes to the end of the row, and the row waits. It is remembered when the
 /// app closes, and so is the wait.
 class Downloads extends ChangeNotifier {
-  Downloads._(this._dir, this._fetcher, this._another, this._paces) {
+  Downloads._(this._dir, this._fetcher, this._another, this._paces, this._cover) {
     _store = JsonStore(_dir, 'index', () => [for (final t in _songs) {...t.toJson(), 'from': ?_from[t.id]?.toJson()}],
         isValid: (x) => x is List);
     _row = JsonStore(_dir, 'waiting', () => _atClose ?? _rowNow(), isValid: (x) => x is Map && x['songs'] is List);
@@ -59,9 +62,17 @@ class Downloads extends ChangeNotifier {
   final SongFetcher _fetcher;
   final AnotherUpload? _another;
   final DownloadPaces _paces;
+  final CoverFetcher? _cover;
   late final JsonStore _store, _row;
 
-  List<Track> _songs = const [];
+  final _kept = ValueNotifier<List<Track>>(const []);
+  Set<Track> _keptSet = const {};
+  List<Track> get _songs => _kept.value;
+  set _songs(List<Track> all) {
+    _keptSet = all.toSet();
+    _kept.value = all;
+  }
+
   final _waiting = <Track>[];
 
   /// Those the user wants with their video, until it is here. A song that is here already may wait for its video.
@@ -72,7 +83,7 @@ class Downloads extends ChangeNotifier {
   final _from = <String, Track>{};
   final _refusals = <Track, int>{};
   DownloadBreak? _break;
-  Timer? _goOn;
+  Timer? _goOn, _coversLater;
 
   /// How many breaks there were in a row, and whether the user is waiting to hear about the next.
   int _breaks = 0;
@@ -87,8 +98,8 @@ class Downloads extends ChangeNotifier {
 
   /// Throws [AppFailure] when [dir] cannot be used.
   static Future<Downloads> open(
-      {required Directory dir, required SongFetcher fetcher, AnotherUpload? another, DownloadPaces paces = usual}) async {
-    final d = Downloads._(dir.absolute, fetcher, another, paces);
+      {required Directory dir, required SongFetcher fetcher, AnotherUpload? another, DownloadPaces paces = usual, CoverFetcher? cover}) async {
+    final d = Downloads._(dir.absolute, fetcher, another, paces, cover);
     try {
       await dir.create(recursive: true);
       await for (final f in dir.list(followLinks: false)) {
@@ -115,6 +126,7 @@ class Downloads extends ChangeNotifier {
     }
     d._songs = List.unmodifiable(songs);
     d._restoreRow((await d._row.load()).items as Map?);
+    unawaited(d._fillCovers());
     return d;
   }
 
@@ -189,8 +201,62 @@ class Downloads extends ChangeNotifier {
   /// The video lies beside the song and has no sound of its own.
   String _videoPath(String trackId) => p.setExtension(_path(trackId), '.mp4');
 
+  /// So that a song has its cover without a connection too.
+  String _coverPath(String trackId) => p.setExtension(_path(trackId), '.jpg');
+
+  /// The cover that is kept for the picture at [url], when it belongs to a song on this device.
+  String? coverOf(String url) {
+    for (final t in _songs) {
+      if (t.artUrl != url) continue;
+      final path = _coverPath(t.id);
+      if (File(path).existsSync()) return path;
+    }
+    return null;
+  }
+
+  /// False when it could not be had just now. A song without its cover is still a song.
+  Future<bool> _saveCover(Track t) async {
+    final get = _cover, url = t.artUrl, path = _coverPath(t.id);
+    if (get == null || url == null) return true;
+    final part = File('$path$_unfinished');
+    try {
+      if (await File(path).exists()) return true;
+      final bytes = await get(url);
+      final picture = bytes.length > 3 && bytes[0] == 0xff && bytes[1] == 0xd8;
+      if (!picture || _closed || !_songs.contains(t)) return true;
+      await part.writeAsBytes(bytes, flush: true);
+      await renameFile(part, path);
+      // It may have been taken off this device meanwhile.
+      if (!_songs.contains(t)) await File(path).delete();
+      return true;
+    } catch (e) {
+      debugPrint('A cover could not be kept: $e');
+      return false;
+    }
+  }
+
+  /// For songs that earlier versions downloaded, and those whose cover could not be had at the time.
+  Future<void> _fillCovers() async {
+    if (_cover == null) return;
+    _coversLater?.cancel();
+    var troubles = 0;
+    for (final t in _songs) {
+      if (_closed) return;
+      if (await _saveCover(t)) {
+        troubles = 0;
+      } else if (++troubles == 3) {
+        break; // there is no connection, most likely
+      }
+    }
+    if (troubles > 0 && !_closed) _coversLater = Timer(const Duration(minutes: 10), () => unawaited(_fillCovers()));
+  }
+
   /// Newest first.
   List<Track> get songs => _songs;
+
+  /// The same, for those who only want to hear when a song has come or gone.
+  ValueListenable<List<Track>> get kept => _kept;
+  bool isKept(Track t) => _keptSet.contains(t);
 
   /// The one being fetched first, then those after it.
   List<Track> get coming => [if (!_stopped) ?_current, ..._waiting];
@@ -268,7 +334,7 @@ class Downloads extends ChangeNotifier {
     _saveRow();
     if (_songs.contains(t) && !coming) {
       try {
-        for (final path in [_videoPath(t.id), _path(t.id)]) {
+        for (final path in [_videoPath(t.id), _path(t.id), _coverPath(t.id)]) {
           if (await File(path).exists()) await File(path).delete();
         }
       } on FileSystemException catch (e) {
@@ -366,6 +432,7 @@ class Downloads extends ChangeNotifier {
     // The video is by far the larger part.
     final video = _withVideo.contains(t);
     if (!_songs.contains(t) && !await _fetchSound(t, stopped, video ? 0.1 : 1)) return false;
+    await _saveCover(t);
     if (!video) return true;
     if (!await _fetchVideo(t, stopped)) return false;
     _withVideo.remove(t);
@@ -463,6 +530,7 @@ class Downloads extends ChangeNotifier {
     _saveRow();
     _closed = true;
     _goOn?.cancel();
+    _coversLater?.cancel();
     try {
       await _store.flush();
       await _row.flush();

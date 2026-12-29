@@ -42,6 +42,7 @@ void main() {
     final names = [
       for (final s in PressSound.values)
         for (final n in const [1, 2, 3]) 'assets/${s.name}_$n.wav',
+      for (final n in const [1, 2, 3]) 'assets/wheel_phone_$n.wav',
       for (final s in TapeSound.values) s.asset,
     ];
     for (final name in names) {

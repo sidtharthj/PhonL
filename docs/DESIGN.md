@@ -22,12 +22,19 @@ larger parts; at 16 px the letters are set dot by dot. Drawn by `app/assets/icon
 
 ## Skins (shell / shell shadow / wheel / accent / screen bg / screen ink)
 
-- Field Blue (default): #3D5A94 / #2A4172 / #C9CDD3 / #F0672A / #D9DECB / #1E2A25
+- Field Blue: #3D5A94 / #2A4172 / #C9CDD3 / #F0672A / #D9DECB / #1E2A25
 - Putty: #CFC8B8 / #A9A18F / #EFECE4 / #C23B2E / #D6DCC8 / #23291F
 - Tomato: #C8412F / #962C1F / #E6DED0 / #F2B632 / #E3DDC8 / #2B1E1A
 - Night: #2A2D33 / #1B1D22 / #4A4E57 / #E8794A / #20261F / #C5D3AE (light ink on dark screen)
-- Tuxedo: #1A1B1E / #0C0D0F / #34373C / #C9CED5 / #14171A / #D9DEE3
+- Tuxedo (default): #1A1B1E / #0C0D0F / #34373C / #C9CED5 / #14171A / #D9DEE3
 - Sailor: #1F5DB8 / #153F82 / #F2F4F7 / #FFFFFF / #123056 / #F1F6FC
+- Pearl: #E4E5E7 / #BFC1C5 / #F7F8F9 / #646972 / #E9EAEC / #25282D
+- Espresso: #3B2A21 / #271B15 / #5A4435 / #D9BFA3 / #1F1612 / #EBDCCB
+- Pine: #1F3B2F / #13271F / #35574A / #B5D6C2 / #10201A / #DCEBE1
+- Bumblebee: #F0B91E / #BC8C0C / #1D1D1F / #F0B91E / #1B1A16 / #F7E3A1
+- Flamingo: #E56F8C / #B54A68 / #FFF3F1 / #FFFFFF / #4A1529 / #FFF0F2
+- Dusk: #34315A / #232141 / #4C4880 / #B79CFF / #1E1C36 / #DEDAF7
+- Slate: #2F3A47 / #202934 / #475665 / #5CC8C0 / #1C2530 / #D3DEE8
   The screen uses exactly four tones derived by mixing bg and ink at 0, 33, 66 and 100%. The accent may appear on
   screen ONLY for the playing marker and record/tape state. Text is always 100% ink, or 66%+ if contrast is >= 4.5:1.
 
@@ -37,6 +44,8 @@ larger parts; at 16 px the letters are set dot by dot. Drawn by `app/assets/icon
 - Reading face for artist lines, notes, help and errors: Atkinson Hyperlegible (bundled, OFL). Never below 14.
 - Printed face for keys, knob names and MENU: Righteous (bundled, OFL), its letters set 7% of the size apart so that they do not run
   together.
+- A small arrow before the artist, below the first letter of the title, marks a song that is on the device. When the artist's name is
+  too long, the name moves and the arrow stays.
 - Titles in other scripts must fall back to system fonts, never boxes.
 - Sentence case. Only the wheel's MENU print is capitals.
 
@@ -45,7 +54,7 @@ larger parts; at 16 px the letters are set dot by dot. Drawn by `app/assets/icon
 - Status strip: screen title left; playing glyph and time right. Rows are full width, 44px or taller; selected row inverts
   (ink background, bg text), and sub-menus show a chevron.
 - Now playing: dot-art cover, title (marquee if long), artist, progress as a stepped bar with elapsed / remaining.
-- Mixtape: a drawn cassette with its name on a label in the tape's color, the two reels sized by how much of the side has played.
+- Mixtape: a drawn cassette with its name on a label in one of twelve colors, the two reels sized by how much of the side has played.
 - A playing tape is seen in the deck: a dark well behind glass, a lamp that is lit while it runs. It goes in from above in steps,
   is lifted out and turned for the other side, and its reels run backwards while it rewinds. Each move takes 1.5 to 2.5 s.
 - Back: an arrow in the title strip and the last row of every list. Only the user goes back; a choice never closes its page.
@@ -57,10 +66,11 @@ larger parts; at 16 px the letters are set dot by dot. Drawn by `app/assets/icon
 
 ## Input
 
-- Wheel: 24 detents per turn. Faster spinning accelerates lists of more than 30 rows. Haptic tick on Android.
+- Wheel: 24 detents per turn. Faster spinning accelerates lists of more than 30 rows. Every detent buzzes on Android, straight
+  from the phone's vibrator, at most once in 40 ms.
 - Sound: small hard things touching. Presses are ceramic tiles, the wheel a nail along a tile's edge, the volume knob a metal
   ratchet, the scroll knob a rounder detent; stereo keys sound going down and coming up. Three takes of each, none longer than
-  0.11 s, all synthesised. On at first on a computer, off on a phone.
+  0.11 s, all synthesised. The wheel has takes of its own for a phone's small speaker, louder and clearer.
 - Two small round keys of the shell's own plastic sit in the corners beside the wheel: options (three dots) left, back right.
 - Selecting a song opens its menu, with Play first. It never interrupts what plays.
 - MENU = back; long-press MENU = home. Centre = select. On Now playing, wheel = volume; centre toggles to seek.

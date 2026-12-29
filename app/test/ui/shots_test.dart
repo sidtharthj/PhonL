@@ -7,7 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phonl/core/contracts.dart';
 import 'package:phonl/core/models.dart';
-import 'package:phonl/screens/account.dart';
+import 'package:phonl/device/skin.dart';
 import 'package:phonl/screens/app.dart';
 import 'package:phonl/screens/device_app.dart';
 import 'package:phonl/screens/files.dart';
@@ -150,7 +150,6 @@ final Map<String, Go> screens = {
   'files': open('My files', const FilesScreen()),
   'settings': open('Settings', const SettingsScreen()),
   'sound_volume': open('Sound volume', const SoundScreen()),
-  'account': open('YouTube account', const AccountScreen()),
 };
 
 String sideTitle(Mixtape m) => '${m.title}, side A';
@@ -211,7 +210,7 @@ void main() {
     }
   }
 
-  for (var i = 1; i < 6; i++) {
+  for (var i = 1; i < Skin.all.length; i++) {
     testWidgets('picture of skin $i', (t) async {
       final r = Rig()..fill();
       r.library.settings['skin'] = i;

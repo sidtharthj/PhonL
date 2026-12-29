@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:phonl/bring/wanted.dart';
 import 'package:phonl/core/models.dart';
 import 'package:phonl/device/wheel_list.dart';
-import 'package:phonl/screens/account.dart';
 import 'package:phonl/screens/settings.dart';
 import 'package:phonl/screens/sync.dart';
 import 'package:phonl/sync/google_sync.dart';
@@ -100,14 +99,9 @@ void main() {
     }
   });
 
-  testWidgets('sync now is in the settings once signed in, and the YouTube account shows the way', (t) async {
+  testWidgets('sync now is in the settings once signed in', (t) async {
     final s = FakeSync(), r = Rig(sync: s);
     await show(t, r);
-    unawaited(r.app.nav.push<void>('YouTube account', (_) => const AccountScreen()));
-    await settle(t);
-    await shoot(t, 'account_with_sync');
-    await choose(t, 'Google sync');
-    expect(labels(t).first, 'Sign in with Google');
     unawaited(r.app.nav.push<void>('Settings', (_) => const SettingsScreen()));
     await settle(t);
     expect(labels(t).take(2), ['Google sync', 'Color']);

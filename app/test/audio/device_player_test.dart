@@ -1388,6 +1388,8 @@ void main() {
       expect(mediaItemFor(art('https://x.org/a.jpg'), Duration.zero).artUri, isNotNull);
       expect(mediaItemFor(art('http://x.org/a.jpg'), Duration.zero).artUri, isNull);
       expect(mediaItemFor(art(null), Duration.zero).duration, isNull);
+      final here = mediaItemFor(art('https://x.org/a.jpg'), Duration.zero, (_) => '/covers/a b.jpg').artUri!;
+      expect((here.scheme, here.path.endsWith('/covers/a%20b.jpg')), ('file', true));
     });
   });
 }

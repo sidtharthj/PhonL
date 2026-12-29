@@ -31,7 +31,7 @@ class DeviceApp extends StatelessWidget {
           child: ListenableBuilder(
             listenable: Listenable.merge([app.library, app.trySkin]),
             builder: (_, child) =>
-                _Skinned(skin: Skin.at(app.trySkin.value ?? app.library.setting('skin', 0)), child: child!),
+                _Skinned(skin: Skin.at(app.trySkin.value ?? app.library.setting('skin', Skin.usual)), child: child!),
             child: ListenableBuilder(
               listenable: app.nav,
               builder: (_, child) => PopScope(
@@ -73,7 +73,7 @@ class _Frame extends StatelessWidget {
   @override
   Widget build(BuildContext context) => WidgetsApp(
         title: 'PhonL',
-        color: Skin.all.first.shell,
+        color: Skin.at(Skin.usual).shell,
         debugShowCheckedModeBanner: false,
         // The keys belong to the wheel, not to moving focus around.
         shortcuts: const {},
@@ -153,7 +153,7 @@ class _StartScreenState extends State<StartScreen> {
   @override
   Widget build(BuildContext context) => _Frame(
         child: _Skinned(
-          skin: Skin.all.first,
+          skin: Skin.at(Skin.usual),
           child: DeviceKeys(
             input: _input,
             housing: desktopHousing,

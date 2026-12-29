@@ -3,7 +3,7 @@
 PhonL can keep your mixtapes, likes and settings the same on all your devices through your Google account, read the playlists
 in your YouTube and Spotify accounts, and search with Google's official interface. For that it needs keys: a name tag that
 tells Google or Spotify which app is asking. Only the owner of an account can make one. Without them everything else works,
-and the rows for it are not shown.
+and the rows for it are not shown. Playing, downloading and playlists from a link or a file never need a key.
 
 Google's are free; Spotify wants you to have Premium. A key opens nobody's account. Everybody still signs in themselves, on
 Google's or Spotify's own page: once per device for the sync, and each time PhonL is opened for the playlists.
@@ -41,6 +41,7 @@ nobody has used for about six months, after an e-mail.
 ## Spotify
 
 Spotify gives keys to accounts with Premium, for you and up to five others, whom you add under **User Management** there.
+Everybody else can still paste the link of a public playlist, for its first 100 songs, or bring in the file from Spotify's **Download your data**.
 
 1. Open [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard), sign in and press **Create app**. Name `PhonL`.
 2. Add both redirect addresses, exactly like this:

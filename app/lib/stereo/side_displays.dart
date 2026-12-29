@@ -121,7 +121,7 @@ class UpNextDisplay extends StatelessWidget {
       scale: scale,
       top: !joined,
       child: ListenableBuilder(
-        listenable: Listenable.merge([app.player.state, app.library, app.similar.asking]),
+        listenable: Listenable.merge([app.player.state, app.library, app.similar.asking, app.downloads?.kept]),
         builder: (context, _) {
           final s = app.player.state.value, first = s.index + 1, left = s.queue.length - first;
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

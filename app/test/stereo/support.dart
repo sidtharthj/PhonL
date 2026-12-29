@@ -30,10 +30,6 @@ class BigHousing implements Housing {
   void quit() {}
   @override
   void close() => calls.add('close');
-  @override
-  void enlarge(Size least) => calls.add('enlarge');
-  @override
-  void shrinkBack() => calls.add('shrinkBack');
 }
 
 const laptop = Size(1536, 864);

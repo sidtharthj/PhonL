@@ -14,7 +14,8 @@ MediaSessionHandler? _handler;
 
 /// Connects [player] to the Android notification, lock screen and headset buttons, and to
 /// Now Playing on macOS. Playback works without it, so a failure here is only logged.
-Future<void> attachMediaSession(DevicePlayer player) async {
+/// [cover] is the file of a cover that lies on this device, by its address.
+Future<void> attachMediaSession(DevicePlayer player, {String? Function(String url)? cover}) async {
   if (!Platform.isAndroid && !Platform.isMacOS) return;
   try {
     // audio_service may be initialised only once per process.
@@ -31,7 +32,9 @@ Future<void> attachMediaSession(DevicePlayer player) async {
         artDownscaleHeight: 512,
       ),
     );
-    _handler!.attach(player);
+    _handler!
+      ..cover = cover
+      ..attach(player);
   } catch (e) {
     debugPrint('Media controls are not available: $e');
   }
@@ -40,6 +43,7 @@ Future<void> attachMediaSession(DevicePlayer player) async {
 class MediaSessionHandler extends BaseAudioHandler {
   static const _letGoAfter = Duration(minutes: 10);
 
+  String? Function(String url)? cover;
   DevicePlayer? _player;
   Timer? _letGo;
   bool _released = true;
@@ -91,7 +95,7 @@ class MediaSessionHandler extends BaseAudioHandler {
       });
     }
 
-    final item = mediaItemFor(track, player.duration.value);
+    final item = mediaItemFor(track, player.duration.value, cover);
     final old = mediaItem.value;
     if (old == null || old.id != item.id || old.duration != item.duration || old.title != item.title) {
       mediaItem.add(item);
@@ -156,8 +160,9 @@ class MediaSessionHandler extends BaseAudioHandler {
 }
 
 @visibleForTesting
-MediaItem mediaItemFor(Track t, Duration duration) {
-  final art = t.artUrl == null ? null : Uri.tryParse(t.artUrl!);
+MediaItem mediaItemFor(Track t, Duration duration, [String? Function(String url)? cover]) {
+  final url = t.artUrl, here = url == null ? null : cover?.call(url);
+  final art = here != null ? Uri.file(here) : (url == null ? null : Uri.tryParse(url));
   return MediaItem(
     id: t.id,
     title: t.title,

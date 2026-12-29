@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phonl/core/models.dart';
@@ -88,6 +89,66 @@ void main() {
     expect(again.songs.map((t) => t.title), ['b', 'a']);
     expect(again.pathOf('youtube:b'), isNotNull);
     await again.close();
+  });
+
+  group('covers', () {
+    Track covered(String id) =>
+        Track(id: 'youtube:$id', title: id, artist: 'Band', duration: const Duration(minutes: 3), artUrl: 'https://img.youtube.com/vi/$id/hqdefault.jpg');
+    final jpeg = Uint8List.fromList([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+    late List<String> asked;
+    late Uint8List Function() answer;
+    setUp(() {
+      asked = [];
+      answer = () => jpeg;
+    });
+    Future<Downloads> start() => Downloads.open(
+        dir: dir,
+        fetcher: web,
+        paces: quick(),
+        cover: (url) async {
+          asked.add(url.split('/')[4]);
+          return answer();
+        });
+
+    test('come with the song, stay without a connection, and go with it', () async {
+      final d = await start(), a = covered('a');
+      expect(d.coverOf(a.artUrl!), isNull);
+      d.add([a]);
+      await rest(d);
+      expect(File(d.coverOf(a.artUrl!)!).readAsBytesSync(), jpeg);
+      await d.close();
+      final e = await start();
+      await rest(e);
+      expect(asked, ['a'], reason: 'it is here already');
+      final path = e.coverOf(a.artUrl!)!;
+      await e.remove(a);
+      expect((File(path).existsSync(), e.coverOf(a.artUrl!)), (false, null));
+      await e.close();
+    });
+
+    test('are fetched later for songs that are here without one', () async {
+      final d = await open(), songs = [covered('a'), covered('b')];
+      d.add(songs);
+      await rest(d);
+      await d.close();
+      final e = await start();
+      await rest(e);
+      expect(asked..sort(), ['a', 'b']);
+      expect([for (final t in songs) e.coverOf(t.artUrl!)], everyElement(isNotNull));
+      await e.close();
+    });
+
+    test('are no reason for a song to fail, and only a picture is kept', () async {
+      final d = await start(), a = covered('a'), b = covered('b');
+      answer = () => throw const SocketException('no connection');
+      d.add([a]);
+      await rest(d);
+      answer = () => Uint8List.fromList('<html>'.codeUnits);
+      d.add([b]);
+      await rest(d);
+      expect((d.songs.length, d.failed.length, d.coverOf(a.artUrl!), d.coverOf(b.artUrl!)), (2, 0, null, null));
+      await d.close();
+    });
   });
 
   test('ids that differ only in capitals are two files', () async {

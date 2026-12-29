@@ -50,7 +50,7 @@ void main() {
     await show(t, r);
     unawaited(r.app.nav.push<void>('Settings', (_) => const SettingsScreen()));
     await settle(t);
-    expect(labels(t).last, 'About');
+    expect(labels(t).last, 'Controls');
   });
 
   testWidgets('asks first, then deletes the copy at Google before the app goes', (t) async {

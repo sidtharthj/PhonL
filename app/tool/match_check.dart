@@ -30,6 +30,13 @@ final _sets = {
     _s('ブルーバード', 'Ikimonogakari', 218),
     _s('アイドル', 'YOASOBI', 213),
   ],
+  // Whose concerts YouTube shows before the recording.
+  'concerts': [
+    _s('踊り子', 'Vaundy', 229),
+    _s('怪獣の花唄', 'Vaundy', 225),
+    _s('Numb', 'Linkin Park', 185),
+    _s('Fix You', 'Coldplay', 295),
+  ],
   // As Spotify tells them, with the number of the recording.
   'numbers': [
     _s('ふわふわ時間', '放課後ティータイム', 236, 'JPPC00901883'),

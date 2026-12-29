@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phonl/core/models.dart';
 import 'package:phonl/data/downloads.dart';
+import 'package:phonl/device/pixel.dart';
 import 'package:phonl/screens/files.dart';
 import 'package:phonl/screens/mixtapes.dart';
 import 'package:phonl/screens/tracks.dart';
@@ -72,6 +73,28 @@ void main() {
     await choose(t, 'Remove download');
     await until(t, () => r.app.downloads!.songs.isEmpty);
     expect(labels(t), contains('Download'));
+  });
+
+  testWidgets('a small sign before the artist tells what is here, and only the name moves', (t) async {
+    final r = await open(t);
+    const name = 'A band with a name that is far too long for any screen of this size, and then some';
+    final long = Track(id: 'youtube:longlonglon', title: 'Short', artist: name, duration: const Duration(minutes: 3));
+    r.library.liked = [long, ...r.library.liked];
+    unawaited(r.app.nav.push<void>('Liked songs', (_) => const LikedScreen()));
+    await settle(t);
+    final sign = find.byWidgetPredicate((w) => w is PixelIcon && w.glyph == Glyph.kept);
+    expect(sign, findsNothing);
+    r.app.downloads!.add([long]);
+    await rest(t, r);
+    expect(sign, findsOneWidget, reason: 'without leaving the list');
+    final at = t.getTopLeft(sign), title = t.getTopLeft(find.text('Short')), artist = find.text(name).first;
+    expect((at.dx - title.dx).abs(), lessThan(1));
+    expect(at.dy, greaterThan(title.dy));
+    final before = t.getTopLeft(artist).dx;
+    await shoot(t, 'downloaded_sign');
+    await t.pump(const Duration(seconds: 3));
+    expect(t.getTopLeft(find.text(name).first).dx, lessThan(before - 10));
+    expect(t.getTopLeft(sign), at);
   });
 
   testWidgets('the video comes only by an option of its own, below the usual one', (t) async {

@@ -17,10 +17,24 @@ All of YouTube's music behind it. Free, for Windows, Android and Mac.
 
 ## Spin it
 
-The wheel is the whole player. Turn it to scroll, change the volume or seek; press the middle to choose. It ticks under
-your finger on a phone, follows your mouse on a computer, and every key you would expect works too.
+The wheel is the whole player. Turn it to scroll, change the volume or seek; press the middle to choose. It ticks and buzzes
+under your finger on a phone, follows your mouse on a computer, and every key you would expect works too. Spin faster, and a
+long list flies by.
 
-On your desktop there is no window around it, just the player. Drag it anywhere, make it any size.
+Two small buttons sit beside it. The three dots open the options of a song, and the arrow goes back.
+
+On your desktop there is no window around it, just the player. Drag it anywhere, make it any size, keep it on top of
+everything else, or let it play on from the tray.
+
+## One song leads to the next
+
+![The menu of a song, a queue with similar songs, and a list where downloaded songs carry a small sign](docs/songs.png)
+
+- **Search** and the top songs appear as you type. Or paste a YouTube link, to one song or to a whole playlist
+- **Press a song and its menu opens**, so nothing ever interrupts what plays. *Play* comes first: press twice, and it plays
+- **Similar songs follow.** Play one song, and the queue fills with others like it, some by the same artist. It goes on as long as you listen
+- **Play next** or **add to queue**: what you add yourself goes before the rest. Keep a queue you like as a mixtape
+- **Like** it, put it **on a mixtape**, **download** it, or see who made it and open it on YouTube
 
 ## Your playlists have two sides
 
@@ -34,66 +48,96 @@ empty as the side plays. When side A is over, the tape turns itself over and sid
 
 - **Swap sides** at any moment, or **rewind** to the first song
 - **Shuffle** it, or let it go round and round
-- **Bring your playlists along** from YouTube, Spotify or a file, see below
+- **Move songs** up, down or to the other side, or **even out** the two sides with one press
+- **Download** all of it for the road
 - **Share a mixtape** as a code that a friend can paste into theirs
 
 <br clear="right">
 
+Twelve labels to tell them apart: **Tomato, Marigold, Moss, Sky, Plum, Chalk, Rose, Teal, Denim, Lime, Cocoa** and **Ink**.
+
+![Twelve cassettes, one in each label color](docs/labels.png)
+
+## Take it offline
+
+**Download** a song, a mixtape or a whole list from a link, and it plays without a connection, with its cover. A small sign
+before the artist shows what is on your device.
+
+- **Only the sound** is fetched, about 1.6 MB for a song. **Better quality** in the settings makes that 3.4 MB
+- **Download with video** brings the picture along too
+- Downloads wait their turn, go on after a restart, and carry on by themselves when YouTube asks for a break
+- **Your own music files** play here as well
+
+*Downloads are there on Windows and Android, not on the Mac yet.*
+
 ## Bring your playlists along
+
+![Bringing in a playlist, PhonL looking for its songs, and Google sync](docs/lists.png)
 
 **Mixtapes > Bring in a playlist** turns what you already have into a mixtape:
 
 - a **YouTube link** to any public or unlisted playlist
+- a **Spotify link** to a public playlist, album or song, for up to 100 songs and without signing in
+- **your own playlists**, after signing in to YouTube or Spotify*
 - the file you get from **Google Takeout** or from Spotify's **Download your data**, just as it is
 - a **CSV, M3U or text file** from anywhere else, or a list of songs you type or paste
 
-PhonL looks for each song on YouTube, takes the version with the right artist and length, and asks you about the ones it is
-not sure of. It does so calmly, so that YouTube keeps answering: a long list takes a while. Listen to something meanwhile, or
-close the app and go on tomorrow.
+PhonL looks for each song, takes the original recording with the right artist and length rather than a cover or a concert,
+and asks you about the ones it is not sure of. It does so calmly, so that YouTube keeps answering: a long list takes a while.
+Listen to something meanwhile, or close the app and go on tomorrow.
 
 ## The same on every device
 
 Sign in with Google once on your computer and once on your phone, and both have the same mixtapes, likes and settings from
 then on. Add a song on one while the other is offline: both changes count. It all stays in your own Google Drive, in a
-folder called PhonL. The app can see nothing else there.
+folder called PhonL. The app can see nothing else there.*
 
-*The sync needs a build with its owner's own keys, which are free: see [Keys](docs/KEYS.md).*
+**Everything else works without any account.**
+
+*\*Signing in needs a build with its owner's own keys, and Spotify lets in only a few people for each key: see [Keys](docs/KEYS.md).*
+
+## Thirteen colors
+
+![PhonL in its thirteen colors](docs/colors.png)
+
+It starts in **Tuxedo**. The others are one press away, and you see each one before you choose it:
+
+| | |
+|---|---|
+| **One tone** | Tuxedo, Night, Pearl, Espresso, Pine |
+| **Two tones** | Field blue, Putty, Tomato, Sailor, Bumblebee, Flamingo |
+| **Dark, but not black** | Dusk, Slate |
+
+The player, the wheel, the screen and every cover change along. Covers are redrawn dot by dot in the colors of the screen;
+hold one to see the original, or switch the dots off.
 
 ## Fill the screen. Now it is a stereo.
 
 ![PhonL as a stereo with a tape in the deck](docs/stereo.png)
 
-One key turns the pocket player into a full hi-fi, without missing a beat of the song. A tuning dial that follows the
-music and can be dragged, heavy knobs for volume and lists, a key for every page, and what plays next always in view.
+On Windows and Mac, one key turns the pocket player into a full hi-fi, without missing a beat of the song. A tuning dial that
+follows the music and can be dragged, heavy knobs for volume and lists, a key for every page, and what plays next always in view.
 
 ![The stereo with a list of liked songs](docs/stereo_song.png)
 
-## Find anything
+## Make it yours
 
-Start typing and the top songs appear as you go. Or paste a YouTube link. A whole playlist behind it
-can be kept as a mixtape.
-
-## Six colors
-
-![Field blue, Putty, Tomato, Night, Tuxedo and Sailor](docs/colors.png)
-
-**Field blue, Putty, Tomato, Night, Tuxedo** and **Sailor**. The player, the wheel, the screen and every cover change along,
-and the covers are redrawn dot by dot to match.
-
-## And everything else you want from a player
+![Downloads, a volume for every sound, and the sleep timer](docs/yours.png)
 
 | | |
 |---|---|
-| **Liked songs and history** | One press on the heart, and it is there tomorrow |
-| **Your own files** | Add the music you have. It plays on in the background |
-| **Queue** | Search for one song, and others like it follow. What you add yourself goes first |
+| **Real sounds** | The wheel, the buttons, the knobs, the keys and the tape deck each have a sound, and a volume of their own |
+| **Vibration** | On a phone you feel every step of the wheel. Or not, if you switch it off |
 | **Sleep timer** | 10 to 90 minutes, and the music stops |
-| **Your account, or none** | Play as a guest, or sign in with YouTube on Google's own page |
+| **Shuffle and repeat** | For the queue and for every mixtape |
+| **Sound or video** | The cover by default, the video when you ask for it |
+| **Plays on** | In the background, with the screen off, or from the tray and the menu bar |
 | **Media keys** | Headset buttons, lock screen and keyboard all work |
-| **Real buttons** | The wheel, the knobs and every key have a sound and a volume of their own |
+| **Liked songs and Recent** | One press on the heart, and it is there tomorrow |
 | **Updates** | A new version is found, fetched and installed from inside the app |
 | **Backup** | Everything you made, in one file, to take along |
-| **Private** | No tracking and no adverts of its own. Your library stays on your devices, and in your own Google account if you sync |
+| **Uninstall** | Takes away the app and everything it kept, if you want that |
+| **Private** | No tracking and no adverts of its own. Your library stays on your devices, and in your own Google Drive if you sync. [More](docs/PRIVACY.md) |
 
 ## Get it
 
@@ -138,7 +182,7 @@ GitHub runs the tests on every push that changes the app, on any branch. On ever
 
 - `app/`: the app
 - [Keys](docs/KEYS.md): how a build gets its sync, and can read playlists from YouTube and Spotify
-- `docs/`: [product idea](docs/PRODUCT.md), [design](docs/DESIGN.md), [current state](docs/SUMMARY.md)
+- `docs/`: [product idea](docs/PRODUCT.md), [design](docs/DESIGN.md), [current state](docs/SUMMARY.md), [privacy](docs/PRIVACY.md)
 - `packaging/`: the Windows installer script and the pictures on this page
 - [SECURITY.md](SECURITY.md): what the app protects, and how to report a problem
 

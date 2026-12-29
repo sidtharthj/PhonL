@@ -145,7 +145,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   Widget build(BuildContext context) {
     final skin = SkinScope.of(context);
     return ListenableBuilder(
-      listenable: Listenable.merge([app.player.state, app.library, app.deck.motion]),
+      listenable: Listenable.merge([app.player.state, app.library, app.deck.motion, app.downloads?.kept]),
       builder: (context, _) {
         final s = app.player.state.value, t = s.current, stereo = StereoScope.of(context), moving = app.deck.motion.value != null;
         if (t == null && !moving) {
@@ -398,7 +398,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
           Marquee(t.title, style: pixelText(skin.ink, 25, weight: 600)),
           if (!short)
             Row(children: [
-              Expanded(child: Text(t.artist, style: readingText(skin.ink, size: 16), maxLines: 1, overflow: TextOverflow.ellipsis)),
+              Expanded(child: MarkedLine(t.artist, style: readingText(skin.ink, size: 16), mark: keptMark(app, t))),
               if (on != null && s.shuffle)
                 Semantics(label: 'Shuffle on', child: Padding(padding: const EdgeInsets.only(left: 6), child: PixelIcon(Glyph.shuffle, color: skin.ink))),
               if (on != null) Text(' Side ${sideName(on.side)}', style: pixelText(skin.ink, 18, height: 1.1)),

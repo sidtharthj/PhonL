@@ -18,6 +18,7 @@ class WheelRow {
   const WheelRow(
     this.label, {
     this.sub,
+    this.mark,
     this.detail,
     this.glyph,
     this.swatch,
@@ -33,6 +34,9 @@ class WheelRow {
 
   /// Second line, in the reading face.
   final String? sub;
+
+  /// Stands before the second line.
+  final Glyph? mark;
 
   /// Right-hand value.
   final String? detail;
@@ -463,7 +467,7 @@ class _Row extends StatelessWidget {
     return Semantics(
       button: r.onSelect != null,
       selected: selected,
-      label: r.semantics ?? [r.label, ?r.sub, ?r.detail].join(', '),
+      label: r.semantics ?? [r.label, ?r.sub, if (r.mark == Glyph.kept) 'Downloaded', ?r.detail].join(', '),
       onTap: onTap,
       onLongPress: onMore,
       excludeSemantics: true,
@@ -495,7 +499,7 @@ class _Row extends StatelessWidget {
                     padding: const EdgeInsets.only(left: 18),
                     child: SizedBox(
                       width: width * 0.27,
-                      child: Text(s, style: readingText(soft, size: 16.5), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      child: MarkedLine(s, style: readingText(soft, size: 16.5), mark: r.mark, run: selected),
                     ),
                   ),
               ] else
@@ -506,7 +510,7 @@ class _Row extends StatelessWidget {
                     children: [
                       label,
                       if (r.sub case final s?)
-                        Text(s, style: readingText(soft, size: 14.5), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        MarkedLine(s, style: readingText(soft, size: 14.5), mark: r.mark, run: selected),
                     ],
                   ),
                 ),

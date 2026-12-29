@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart' show getApplicationCacheDirectory;
@@ -37,13 +36,6 @@ Future<void> main() async {
   // What went wrong can hold searches and file names, which are nobody else's business.
   if (kReleaseMode) debugPrint = (_, {wrapWidth}) {};
   WidgetsFlutterBinding.ensureInitialized();
-  LicenseRegistry.addLicense(() async* {
-    for (final font in const ['Pixelify Sans', 'Atkinson Hyperlegible', 'Righteous']) {
-      final file = 'assets/OFL-${font.replaceAll(' ', '')}.txt';
-      yield LicenseEntryWithLineBreaks([font], await rootBundle.loadString(file));
-    }
-    if (Platform.isWindows) yield LicenseEntryWithLineBreaks(['mpv and FFmpeg'], await rootBundle.loadString('assets/LGPL-mpv.txt'));
-  });
   openDesktopWindow();
   runApp(const Root());
 }
@@ -83,6 +75,7 @@ Future<App> _composeWith(JustAudioEngine engine) async {
       : SongsAhead(dir: Directory(p.join(cache.path, 'ahead')), fetcher: YtDlpFetcher(tool, better: better), better: better);
   final downloads = ahead == null ? null : await _downloads(Directory(p.join(support.path, 'downloads')), ahead, others.of);
   final youtube = YouTubePlayer();
+  unawaited(_forgetAccount(lib, youtube));
   final player = DevicePlayer(
     library: lib,
     engine: RoutingEngine(engine, {'youtube': youtube.engine}),
@@ -95,14 +88,14 @@ Future<App> _composeWith(JustAudioEngine engine) async {
   );
   final sync = googleSync(lib, Directory(p.join(support.path, 'sync')));
   unawaited(sync?.start());
-  unawaited(attachMediaSession(player));
+  unawaited(attachMediaSession(player, cover: downloads?.coverOf));
   return App(
     library: lib,
     music: music,
     downloads: downloads,
     player: player,
     system: const DeviceSystem(),
-    art: ArtStore(),
+    art: ArtStore(kept: downloads?.coverOf),
     youtube: youtube,
     updates: _updater(),
     remover: kReleaseMode ? systemRemover() : null,
@@ -111,10 +104,22 @@ Future<App> _composeWith(JustAudioEngine engine) async {
   );
 }
 
+/// Up to 2.8 YouTube's own player could be signed in. Now nothing shows that or ends it, so it ends here, once.
+Future<void> _forgetAccount(LocalLibrary lib, YouTubePlayer youtube) async {
+  final key = 'account.${defaultTargetPlatform.name}';
+  if (!lib.setting(key, false)) return;
+  try {
+    await youtube.signOut();
+    await lib.setSetting(key, false);
+  } catch (e) {
+    debugPrint('The old sign-in is still there, until the next start: $e');
+  }
+}
+
 /// Without them everything else still works, so trouble here must not keep the app from starting.
 Future<Downloads?> _downloads(Directory dir, SongFetcher fetcher, AnotherUpload another) async {
   try {
-    return await Downloads.open(dir: dir, fetcher: fetcher, another: another);
+    return await Downloads.open(dir: dir, fetcher: fetcher, another: another, cover: ArtStore.fetch);
   } catch (e) {
     debugPrint('Downloads are not available: $e');
     return null;

@@ -53,9 +53,29 @@ class Skin {
         const Color(0xFFC9CED5), const Color(0xFF14171A), const Color(0xFFD9DEE3)),
     Skin('Sailor', const Color(0xFF1F5DB8), const Color(0xFF153F82), const Color(0xFFF2F4F7),
         const Color(0xFFFFFFFF), const Color(0xFF123056), const Color(0xFFF1F6FC)),
+    // One tone from the shell to the screen, as Tuxedo.
+    Skin('Pearl', const Color(0xFFE4E5E7), const Color(0xFFBFC1C5), const Color(0xFFF7F8F9),
+        const Color(0xFF646972), const Color(0xFFE9EAEC), const Color(0xFF25282D)),
+    Skin('Espresso', const Color(0xFF3B2A21), const Color(0xFF271B15), const Color(0xFF5A4435),
+        const Color(0xFFD9BFA3), const Color(0xFF1F1612), const Color(0xFFEBDCCB)),
+    Skin('Pine', const Color(0xFF1F3B2F), const Color(0xFF13271F), const Color(0xFF35574A),
+        const Color(0xFFB5D6C2), const Color(0xFF10201A), const Color(0xFFDCEBE1)),
+    // Two tones against each other, as Sailor.
+    Skin('Bumblebee', const Color(0xFFF0B91E), const Color(0xFFBC8C0C), const Color(0xFF1D1D1F),
+        const Color(0xFFF0B91E), const Color(0xFF1B1A16), const Color(0xFFF7E3A1)),
+    Skin('Flamingo', const Color(0xFFE56F8C), const Color(0xFFB54A68), const Color(0xFFFFF3F1),
+        const Color(0xFFFFFFFF), const Color(0xFF4A1529), const Color(0xFFFFF0F2)),
+    // Dark without being black, as other apps are at night.
+    Skin('Dusk', const Color(0xFF34315A), const Color(0xFF232141), const Color(0xFF4C4880),
+        const Color(0xFFB79CFF), const Color(0xFF1E1C36), const Color(0xFFDEDAF7)),
+    Skin('Slate', const Color(0xFF2F3A47), const Color(0xFF202934), const Color(0xFF475665),
+        const Color(0xFF5CC8C0), const Color(0xFF1C2530), const Color(0xFFD3DEE8)),
   ];
 
   static Skin at(int i) => all[i.clamp(0, all.length - 1)];
+
+  /// The place of Tuxedo, for those who have chosen none.
+  static const usual = 4;
 }
 
 /// Paper colours for tape labels. [Mixtape.labelColor] is an index into this list.
@@ -66,6 +86,13 @@ const List<(String, Color)> tapeLabels = [
   ('Sky', Color(0xFF6C9DBB)),
   ('Plum', Color(0xFF94709A)),
   ('Chalk', Color(0xFFD8D3C4)),
+  // New ones go last here too.
+  ('Rose', Color(0xFFE38FA3)),
+  ('Teal', Color(0xFF3E9A95)),
+  ('Denim', Color(0xFF4C66A8)),
+  ('Lime', Color(0xFFB8C94B)),
+  ('Cocoa', Color(0xFF8A5A3C)),
+  ('Ink', Color(0xFF3B414C)),
 ];
 
 Color tapeLabel(int i) => tapeLabels[i.clamp(0, tapeLabels.length - 1)].$2;

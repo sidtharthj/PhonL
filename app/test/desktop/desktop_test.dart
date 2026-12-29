@@ -2,7 +2,6 @@
 library;
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phonl/core/contracts.dart';
@@ -15,7 +14,6 @@ import 'package:phonl/device/side_key.dart';
 import '../ui/fakes.dart';
 import '../ui/shots_test.dart' show screens;
 import '../ui/support.dart';
-import '../youtube/fake_stage.dart';
 
 class FakeHousing implements Housing {
   final calls = <String>[];
@@ -37,10 +35,6 @@ class FakeHousing implements Housing {
     big.value = !big.value;
   }
 
-  @override
-  void enlarge(Size least) => calls.add('enlarge');
-  @override
-  void shrinkBack() => calls.add('shrinkBack');
 }
 
 void main() {
@@ -119,92 +113,6 @@ void main() {
     // They never lie over the screen, where YouTube's picture may be.
     expect(t.getRect(find.byType(MouldedButton).last).overlaps(t.getRect(find.byType(DotScreen))), isFalse);
     handle.dispose();
-  });
-
-  testWidgets('signing in gets a larger window, and gives it back however it ends', (t) async {
-    final stage = FakeStage()..active.value = false;
-    await show(t, Rig(youtube: stage)..fill(), size: const Size(261, 408), dpr: 2);
-    await shoot(t, 'desktop_account_home');
-    await t.tap(find.text('YouTube account'));
-    await settle(t);
-    for (final end in <Future<void> Function()>[
-      () async => stage.done!(true),
-      () async => stage.done!(false),
-      () async {
-        await t.sendKeyEvent(LogicalKeyboardKey.escape);
-        await t.sendKeyEvent(LogicalKeyboardKey.escape);
-      },
-    ]) {
-      housing.calls.clear();
-      await t.tap(find.textContaining(RegExp('^Sign in (to YouTube|again)')));
-      await settle(t);
-      expect(housing.calls, ['enlarge']);
-      expect(find.text('Google'), findsOneWidget);
-      await end();
-      await settle(t);
-      expect(housing.calls, ['enlarge', 'shrinkBack']);
-    }
-  });
-
-  testWidgets('with a browser window for signing in, the device keeps its size', (t) async {
-    final window = FakeSignInWindow(), stage = FakeStage()..active.value = false..window = window;
-    final r = Rig(youtube: stage)..fill();
-    await show(t, r, size: const Size(261, 408));
-    await t.tap(find.text('YouTube account'));
-    await settle(t);
-    Future<void> press(String label) async {
-      await t.tap(find.text(label));
-      await settle(t);
-    }
-
-    await press('Sign in to YouTube');
-    await shoot(t, 'desktop_sign_in');
-    await press('Open the window again');
-    await press('I have signed in');
-    expect(window.calls, ['show', 'show', 'check']);
-    expect(r.app.nav.notice.value, startsWith('You are not signed in yet'));
-    window.signedIn = null;
-    await press('I have signed in');
-    expect(r.app.nav.notice.value, startsWith('Google does not answer'));
-    // Coming back to the app is enough.
-    window.signedIn = true;
-    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await settle(t);
-    expect(find.text('You are signed in'), findsOneWidget);
-    expect(window.calls.last, 'close');
-    window.broken = true;
-    await press('Sign in again');
-    expect(r.app.nav.notice.value, startsWith('The sign-in page could not be opened'));
-    expect(find.text('You are signed in'), findsOneWidget);
-    expect(housing.calls, isEmpty);
-  });
-
-  test('room is made around the middle, within the screen', () {
-    const screen = Rect.fromLTWH(0, 0, 1536, 816), least = Size(440, 780);
-    expect(roomFor(const Rect.fromLTWH(638, 204, 261, 408), least, screen), const Rect.fromLTWH(548.5, 18, 440, 780));
-    expect(roomFor(const Rect.fromLTWH(1300, 500, 261, 408), least, screen), const Rect.fromLTWH(1096, 36, 440, 780));
-    expect(roomFor(const Rect.fromLTWH(0, 0, 261, 408), least, const Rect.fromLTWH(0, 0, 1000, 600)).size, const Size(440, 600));
-    const large = Rect.fromLTWH(10, 10, 700, 800);
-    expect(roomFor(large, least, screen), large);
-  });
-
-  test('room asked for while the device fills the screen is made afterwards', () {
-    const screens = [Rect.fromLTWH(0, 0, 1536, 816)], least = Size(440, 780);
-    const pocket = Rect.fromLTWH(638, 204, 261, 408), large = Rect.fromLTWH(548.5, 18, 440, 780);
-    // Asked for on the stereo; nothing moves until the device is small.
-    final spare = SpareRoom()..least = least;
-    expect(spare.next(pocket, screens), large);
-    expect(spare.next(large, screens), isNull);
-    // Large in between, and signing in ends there.
-    spare.least = null;
-    expect(spare.next(large, screens), pocket);
-    expect(spare.next(pocket, screens), isNull);
-    // Asked for and given back while large.
-    spare
-      ..least = least
-      ..least = null;
-    expect(spare.next(pocket, screens), isNull);
   });
 
   testWidgets('on a phone the shell fills the screen and has no buttons', (t) async {
