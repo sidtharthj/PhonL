@@ -135,7 +135,7 @@ flutter build macos --release                                       # on a Mac
 ```
 
 Windows also needs Developer Mode and the Visual Studio Build Tools with "Desktop development with C++".
-GitHub builds the Mac app on every push to `main`, and plays music in it.
+GitHub runs the tests on every push that changes the app, on any branch. On every push to `main` it also builds the Mac app, and plays music in it.
 
 - `app/`: the app
 - [Keys](docs/KEYS.md): how a build gets its sync, and can read playlists from YouTube and Spotify
