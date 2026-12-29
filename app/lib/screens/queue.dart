@@ -2,6 +2,7 @@ library;
 
 import 'package:flutter/widgets.dart';
 
+import '../audio/similar_queue.dart';
 import '../core/contracts.dart';
 import '../device/pixel.dart';
 import '../device/skin.dart';
@@ -17,13 +18,13 @@ class QueueScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppScope.of(context), skin = SkinScope.of(context);
     return ListenableBuilder(
-      listenable: app.player.state,
+      listenable: Listenable.merge([app.player.state, app.similar.asking]),
       builder: (_, _) {
         final s = app.player.state.value;
         if (s.queue.isEmpty) {
           return WheelList(
             header: MessagePanel(
-                glyph: Glyph.play, title: 'The queue is empty', text: '$optionsHint on a song to add it here.'),
+                glyph: Glyph.play, title: 'The queue is empty', text: 'Press a song and choose Add to queue.'),
             rows: [WheelRow('Search for music', chevron: true, onSelect: app.openSearch)],
           );
         }
@@ -33,12 +34,13 @@ class QueueScreen extends StatelessWidget {
               ? null
               : Padding(
                   padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
-                  child: Text('From ${s.sourceLabel}', style: readingText(skin.soft), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  child: Text(SimilarQueue.isLabel(s.sourceLabel) ? s.sourceLabel! : 'From ${s.sourceLabel}', style: readingText(skin.soft), maxLines: 1, overflow: TextOverflow.ellipsis),
                 ),
           rows: [
             WheelRow('Save as a mixtape', glyph: Glyph.plus, chevron: true, onSelect: () => saveAsMixtape(app, s.queue, s.sourceLabel)),
             for (var i = 0; i < s.queue.length; i++)
               queueRow(app, s, i),
+            if (app.similar.asking.value) WheelRow('Looking for more like it', quiet: true, onSelect: () {}),
           ],
         );
       },
@@ -49,7 +51,7 @@ class QueueScreen extends StatelessWidget {
 /// One song of the queue. The same song can be queued twice, so the marker follows the place, not the song.
 WheelRow queueRow(App app, PlayerSnapshot s, int i) {
   final t = s.queue[i];
-  final row = trackRow(app, t, onSelect: () => app.attempt(() => app.player.jumpTo(i)), extra: [
+  final row = trackRow(app, t, play: () => app.attempt(() => app.player.jumpTo(i)), extra: [
     WheelRow('Remove from queue', onSelect: () {
       app.nav.pop();
       // The queue may have moved on while the options were open.

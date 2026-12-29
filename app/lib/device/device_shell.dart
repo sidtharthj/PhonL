@@ -10,9 +10,11 @@ import 'package:flutter/widgets.dart';
 
 import '../core/contracts.dart';
 import '../screens/app.dart' show AppScope;
+import '../stereo/front_key.dart' show Print;
 import '../youtube/stage_layout.dart';
 import 'click_wheel.dart';
 import 'dot_screen.dart';
+import 'side_key.dart';
 import 'skin.dart';
 import 'wheel_input.dart';
 
@@ -47,6 +49,12 @@ DeviceLayout deviceLayout(Size s, EdgeInsets pad, {double leastScreen = 0}) {
     wheelCentre: Offset(pad.left + w / 2, pad.top + m + screenH + below / 2),
   );
 }
+
+/// Where the two small keys have their corners: below the screen, or on its side above the wheel.
+Rect sideKeyRoom(DeviceLayout l) => l.wide
+    ? Rect.fromLTRB(l.wheelCentre.dx - l.wheel / 2, l.screen.top, l.wheelCentre.dx + l.wheel / 2, l.wheelCentre.dy)
+    : Rect.fromLTRB(math.min(l.screen.left, l.wheelCentre.dx - l.wheel / 2) + 2, l.screen.bottom + 9,
+        math.max(l.screen.right, l.wheelCentre.dx + l.wheel / 2) - 2, l.wheelCentre.dy);
 
 /// How much a device of size [s] has to shrink. Smaller than this the parts no longer fit, so the
 /// whole device is drawn smaller instead.
@@ -123,6 +131,7 @@ class DeviceShell extends StatelessWidget {
 
   Widget _parts(Skin skin, DeviceLayout l, double radius, Housing? housing) {
     final lip = l.wide ? 30.0 : _screenLip, side = l.wide ? 14.0 : _screenSide;
+    final keys = sideKeys(sideKeyRoom(l), l.wheelCentre, l.wheel), area = SideKey.area(keys.size);
     return Stack(children: [
       Positioned.fill(
         child: GestureDetector(
@@ -169,6 +178,15 @@ class DeviceShell extends StatelessWidget {
             ),
           ),
         ]),
+      ),
+      // Below the wheel, which keeps its whole round.
+      Positioned.fromRect(
+        rect: Rect.fromCenter(center: keys.left, width: area, height: area),
+        child: SideKey('Options', print: Print.more, size: keys.size, onTap: input.options),
+      ),
+      Positioned.fromRect(
+        rect: Rect.fromCenter(center: keys.right, width: area, height: area),
+        child: SideKey('Back', print: Print.back, size: keys.size, onTap: input.menu, onHold: input.home),
       ),
       Positioned.fromRect(
         rect: Rect.fromCircle(center: l.wheelCentre, radius: l.wheel / 2),

@@ -18,7 +18,7 @@ abstract interface class MusicSource {
   /// One video by its id, without its length.
   Future<Track> video(String id);
 
-  /// Tracks similar to [seed], without [seed] itself.
+  /// Songs that go well after [seed], some of them by the same artist, without [seed] itself.
   Future<List<Track>> related(Track seed);
 
   void close();
@@ -130,8 +130,12 @@ abstract interface class Player {
   ValueListenable<Duration> get duration;
 
   Future<void> playAll(List<Track> tracks, {int start = 0, String? label});
+  /// Comes after the songs the user has already added, and before the rest of the queue.
   Future<void> addToQueue(Track t);
   Future<void> playNext(Track t);
+
+  /// More of what the queue is made of, after everything else.
+  Future<void> addToEnd(List<Track> tracks);
   Future<void> removeAt(int index);
   Future<void> jumpTo(int index);
   Future<void> toggle();

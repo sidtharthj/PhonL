@@ -24,6 +24,9 @@ class _Entry {
   /// Another upload of the same song, once its own turned out not to play.
   Track? standIn;
 
+  /// The user put it in the queue, so it goes before what was there.
+  bool added = false;
+
   /// Uploads that did not play.
   final tried = <String>{};
 
@@ -309,18 +312,30 @@ class DevicePlayer implements Player {
   }
 
   @override
-  Future<void> addToQueue(Track t) async => _insert(t, _queue.length, _original.length);
+  Future<void> addToQueue(Track t) async => _insert(t, _index + 1 + _added.length);
 
   @override
-  Future<void> playNext(Track t) async {
-    final current = _current;
-    _insert(t, _index + 1, current == null ? 0 : _original.indexOf(current) + 1);
+  Future<void> playNext(Track t) async => _insert(t, _index + 1);
+
+  @override
+  Future<void> addToEnd(List<Track> tracks) async {
+    if (tracks.isEmpty) return;
+    final entries = [for (final t in tracks) _Entry(t)];
+    _queue.addAll(entries);
+    _original.addAll(entries);
+    if (_index < 0) _park(0);
+    _saveQueueSoon();
+    _emit();
   }
 
-  void _insert(Track t, int at, int originalAt) {
-    final entry = _Entry(t);
+  /// The songs the user added, right after the current one.
+  List<_Entry> get _added => _queue.skip(_index + 1).takeWhile((e) => e.added).toList();
+
+  void _insert(Track t, int at) {
+    final entry = _Entry(t)..added = true;
+    // Without shuffle it stays behind the same song.
+    _original.insert(at == 0 ? 0 : _original.indexOf(_queue[at - 1]) + 1, entry);
     _queue.insert(at, entry);
-    _original.insert(originalAt, entry);
     if (_index < 0) _park(0);
     _saveQueueSoon();
     _emit();
@@ -410,11 +425,12 @@ class DevicePlayer implements Player {
     _emit();
   }
 
-  /// The current track moves to the front so that everything else is still to come.
+  /// The current track moves to the front so that everything else is still to come. What the user added stays next.
   void _shuffleAroundCurrent() {
     final current = _current;
     if (current == null) return;
-    _queue = [current, ...[..._original]..remove(current)..shuffle(_random)];
+    final first = [current, ..._added];
+    _queue = [...first, ..._original.where((e) => !first.contains(e)).toList()..shuffle(_random)];
     _index = 0;
   }
 
@@ -968,6 +984,7 @@ class DevicePlayer implements Player {
     final json = jsonEncode({
       'tracks': [for (final e in kept) e.track.toJson()],
       if (_shuffle) 'order': [for (final e in _original) ?places[e]],
+      'added': [for (final e in _added) ?places[e]],
       'loop': _loop.name,
       'shuffle': _shuffle,
       'label': ?_label,
@@ -1017,6 +1034,11 @@ class DevicePlayer implements Player {
         if (i >= 0 && i < queue.length && queue[i].track.id == spot['id']) {
           index = i;
           at = Duration(milliseconds: max(0, (spot['ms']! as num).toInt()));
+        }
+      }
+      if (j['added'] case final List<Object?> added when whole) {
+        for (final i in added.whereType<int>()) {
+          if (i >= 0 && i < queue.length) queue[i].added = true;
         }
       }
       _loop = loop;

@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 
+import '../audio/similar_queue.dart';
 import '../bring/finder.dart';
 import '../bring/spotify_link.dart';
 import '../bring/wanted.dart';
@@ -71,7 +72,6 @@ String sideLabel(Mixtape m, TapeSide s) => '${m.title}, side ${sideName(s)}';
 
 /// The stereo has other controls than the pocket player, so help names the ones in view.
 bool get onStereo => desktopHousing?.big.value ?? false;
-String get optionsHint => onStereo ? 'Press Options' : 'Hold the centre button';
 
 /// Error details without the name of the user's own folder, as they may end up in a public place.
 String withoutUser(String details) =>
@@ -105,6 +105,7 @@ class App {
         );
     input = WheelInput(nav: nav, player: player, feedback: this.feedback, openSearch: openSearch, busy: () => deck.motion.value != null);
     deck = TapeDeck(this);
+    similar = SimilarQueue(player, music);
     player.state.addListener(_onPlayer);
     downloads?.onNews = nav.say;
     youtube?.wantsPress.addListener(_onWantsPress);
@@ -183,6 +184,7 @@ class App {
   late final WheelInput input;
   late final WheelFeedback feedback;
   late final TapeDeck deck;
+  late final SimilarQueue similar;
 
   /// Whether the video is to be seen instead of the cover. Some systems start a song only when its picture is pressed.
   bool get wantsVideo => library.setting(showVideo, false) || (youtube?.wantsPress.value ?? false);
@@ -285,6 +287,13 @@ class App {
     openNowPlaying();
   }
 
+  /// One song by itself, such as one that was searched for. Others like it follow.
+  void playSong(Track t) {
+    deck.cancel();
+    unawaited(attempt(() => similar.play(t)));
+    openNowPlaying();
+  }
+
   void openNowPlaying() {
     nav.hush();
     nav.push<void>('Now playing', (_) => const NowPlayingScreen(), name: 'now');
@@ -323,6 +332,7 @@ class App {
     bringing.dispose();
     input.dispose();
     deck.dispose();
+    similar.dispose();
     feedback.dispose();
     nav.dispose();
     trySkin.dispose();

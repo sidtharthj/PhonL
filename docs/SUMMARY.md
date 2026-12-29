@@ -1,6 +1,6 @@
 # PhonL: summary
 
-Last updated: 29 Dec 2026. Version 2.8.0.
+Last updated: 29 Dec 2026. Version 2.8.1.
 
 ## Where things are
 
@@ -15,6 +15,20 @@ Last updated: 29 Dec 2026. Version 2.8.0.
 - **Downloads on the Mac.** The app's own downloader is gone, because YouTube refused it nearly every time, and yt-dlp is not on the Mac yet.
   The system's sandbox keeps the app from starting a program from outside. The idea: put `yt-dlp_macos` into the app when GitHub builds it.
   Until then the Mac app shows no downloads.
+
+## New in 2.8.1
+
+- **A press on a song opens its menu**, by touch, by the centre button and on the stereo, so that it never interrupts what plays. Play is the
+  first row, so two presses play it (`trackRow`, `SongOptions.play`). Where a song is being chosen for a mixtape or an import, a press still
+  chooses it.
+- **Two small keys on the pocket player**, in the corners beside the wheel: options on the left, back on the right, which goes home when held
+  (`lib/device/side_key.dart`). The dots and the Back row on the screen stay.
+- **A song from the search, or from a link to one song, is followed by songs like it** (`lib/audio/similar_queue.dart`), some by the same artist
+  and others that go with it. The song starts at once; the rest arrives a second or two later, and more is fetched when two are left. Lists and
+  mixtapes still play in their own order. On repeat the queue goes round with what it has. The list is YouTube Music's radio for that song, and
+  YouTube's own mix when that has nothing (`YouTubeSource.related`, `lib/source/song_radio.dart`). The page Similar songs is gone.
+- **Add to queue** puts a song after those already added and before the rest of the queue, also with shuffle (`_Entry.added`).
+- `tool/similar_check.dart` tries all this in the real app.
 
 ## New in 2.8.0
 

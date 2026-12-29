@@ -12,8 +12,11 @@ import 'app.dart';
 import 'downloads.dart';
 import 'mixtapes.dart';
 
-/// One song as a row. [onSelect] is the centre button; holding it opens the song's options.
-WheelRow trackRow(App app, Track t, {required VoidCallback onSelect, List<WheelRow> extra = const [], String? detail, Glyph? glyph}) {
+/// One song as a row. A press opens what can be done with it, and [play] comes first there. Where a song is being chosen
+/// for something, a press does that instead, see [pick].
+WheelRow trackRow(App app, Track t,
+    {VoidCallback? play, VoidCallback? pick, List<WheelRow> extra = const [], String? detail, Glyph? glyph}) {
+  void options() => openSongOptions(app, t, play: play, extra: extra);
   final playing = app.player.state.value.current == t;
   return WheelRow(
     t.title,
@@ -21,17 +24,25 @@ WheelRow trackRow(App app, Track t, {required VoidCallback onSelect, List<WheelR
     detail: detail ?? (t.duration > Duration.zero ? clock(t.duration) : null),
     glyph: glyph,
     playing: playing,
-    onSelect: onSelect,
-    onMore: () => openSongOptions(app, t, extra: extra),
+    onSelect: pick ?? options,
+    onMore: options,
   );
 }
 
-void openSongOptions(App app, Track t, {List<WheelRow> extra = const []}) =>
-    app.nav.push<void>('Song options', (_) => SongOptions(track: t, extra: extra));
+void openSongOptions(App app, Track t, {VoidCallback? play, List<WheelRow> extra = const []}) {
+  // On the stereo the next song can be pressed while the options of another are open.
+  if (app.nav.top.title.value == _options) app.nav.pop();
+  app.nav.push<void>(_options, (_) => SongOptions(track: t, play: play, extra: extra));
+}
+
+const _options = 'Song options';
 
 class SongOptions extends StatelessWidget {
-  const SongOptions({super.key, required this.track, this.extra = const []});
+  const SongOptions({super.key, required this.track, this.play, this.extra = const []});
   final Track track;
+
+  /// Plays it from where it was opened, along with what follows it there.
+  final VoidCallback? play;
 
   /// Options that only make sense where the song was opened from, such as taking it off a mixtape.
   final List<WheelRow> extra;
@@ -44,6 +55,11 @@ class SongOptions extends StatelessWidget {
       builder: (_, _) => WheelList(
         header: SongHeading(track),
         rows: [
+          if (play case final go?)
+            WheelRow('Play', glyph: Glyph.play, onSelect: () {
+              app.nav.pop();
+              go();
+            }),
           WheelRow('Play next', onSelect: () => app.enqueue(track, next: true)),
           WheelRow('Add to queue', onSelect: () => app.enqueue(track, next: false)),
           ...songActions(app, track),
@@ -81,16 +97,6 @@ List<WheelRow> songActions(App app, Track t) {
         glyph: app.library.isLiked(t.id) ? Glyph.heart : null, onSelect: () => app.like(t)),
     WheelRow('Add to a mixtape', chevron: true, onSelect: () => app.nav.push<void>('Add to a mixtape', (_) => PickTape(track: t))),
     ...downloadRows(app, t),
-    if (t.isYouTube)
-      WheelRow('Similar songs',
-          chevron: true,
-          onSelect: () => app.nav.push<void>(
-              'Similar songs',
-              (_) => LoadedTracks(
-                    load: () async => (title: 'Similar to ${t.title}', tracks: await app.music.related(t)),
-                    waiting: 'Asking YouTube for songs like this one.',
-                    empty: 'YouTube has no suggestions for this song.',
-                  ))),
     credit,
   ];
 }
@@ -182,7 +188,8 @@ class LibraryTracks extends StatelessWidget {
               trackRow(
                 app,
                 list[i],
-                onSelect: to == null ? () => app.play(list, i, label: label) : () => putOnTape(app, to, list[i]),
+                play: () => app.play(list, i, label: label),
+                pick: to == null ? null : () => putOnTape(app, to, list[i]),
                 glyph: on.contains(list[i]) ? Glyph.check : null,
                 extra: extra?.call(list[i]) ?? const [],
               ),
@@ -221,7 +228,7 @@ class RecentScreen extends StatelessWidget {
       );
 }
 
-/// Songs that have to be fetched: similar songs, or the contents of a link.
+/// The contents of a link, which have to be fetched.
 class LoadedTracks extends StatefulWidget {
   const LoadedTracks({super.key, required this.load, required this.waiting, required this.empty, this.target});
   final Future<({String title, List<Track> tracks})> Function() load;
@@ -292,7 +299,8 @@ class _LoadedTracksState extends State<LoadedTracks> {
             if (keeps) WheelRow('Download all', glyph: Glyph.down, onSelect: () => app.download(got.tracks)),
             for (final (i, t) in got.tracks.indexed)
               trackRow(app, t,
-                  onSelect: to == null ? () => app.play(got.tracks, i, label: got.title) : () => putOnTape(app, to, t),
+                  play: () => got.tracks.length == 1 ? app.playSong(t) : app.play(got.tracks, i, label: got.title),
+                  pick: to == null ? null : () => putOnTape(app, to, t),
                   glyph: on.contains(t) ? Glyph.check : null),
           ],
         );

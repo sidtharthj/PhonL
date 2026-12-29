@@ -194,7 +194,10 @@ class FakePlayer implements Player {
   Future<void> playAll(List<Track> tracks, {int start = 0, String? label}) async =>
       put(queue: tracks, index: start, status: PlayerStatus.playing, label: label);
   @override
-  Future<void> addToQueue(Track t) async => put(queue: [...state.value.queue, t], index: state.value.index < 0 ? 0 : null);
+  Future<void> addToQueue(Track t) => addToEnd([t]);
+  @override
+  Future<void> addToEnd(List<Track> tracks) async =>
+      put(queue: [...state.value.queue, ...tracks], index: state.value.index < 0 ? 0 : null);
   @override
   Future<void> playNext(Track t) async => put(queue: [...state.value.queue]..insert(state.value.index + 1, t));
   @override

@@ -66,8 +66,10 @@ class WheelInput {
     final port = nav.top.port;
     if (port.onOptions case final open?) {
       if (!open()) nav.say('No options here.');
+    } else if (port.onHold case final hold?) {
+      hold();
     } else {
-      port.onHold?.call();
+      nav.say('No options here.');
     }
   }
 

@@ -61,6 +61,8 @@ larger parts; at 16 px the letters are set dot by dot. Drawn by `app/assets/icon
 - Sound: small hard things touching. Presses are ceramic tiles, the wheel a nail along a tile's edge, the volume knob a metal
   ratchet, the scroll knob a rounder detent; stereo keys sound going down and coming up. Three takes of each, none longer than
   0.11 s, all synthesised. On at first on a computer, off on a phone.
+- Two small round keys of the shell's own plastic sit in the corners beside the wheel: options (three dots) left, back right.
+- Selecting a song opens its menu, with Play first. It never interrupts what plays.
 - MENU = back; long-press MENU = home. Centre = select. On Now playing, wheel = volume; centre toggles to seek.
 - Keyboard: arrows up/down = wheel, Enter = select, Esc/Backspace = back, Space = play/pause, Left/Right = previous/next, + and - = volume,
   / = search, F11 (also Control-Command-F on a Mac) = pocket size or full screen.

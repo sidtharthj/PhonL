@@ -429,7 +429,7 @@ class _TapeScreenState extends State<TapeScreen> {
 
   WheelRow _song(App app, Mixtape m, TapeSide s, int i, {required bool here, required Set<Track> across}) {
     final t = m.side(s)[i], other = otherSide(s);
-    final row = trackRow(app, t, onSelect: () => app.playTape(m, s, i), extra: [
+    final row = trackRow(app, t, play: () => app.playTape(m, s, i), extra: [
       if (m.side(s).length + across.length > 1) WheelRow('Move', glyph: Glyph.move, onSelect: () => _pickUp(app, s, t)),
       if (!across.contains(t)) WheelRow('Move to side ${sideName(other)}', onSelect: () => _toOther(app, s, t)),
       WheelRow('Take off this mixtape', onSelect: () => _takeOff(app, s, t, m)),
@@ -544,7 +544,7 @@ class _Top extends StatelessWidget {
             final time = on != null && m.length(on) > Duration.zero ? Text(clock(m.length(on)), style: line) : null;
             final words = [
               if (m.note.isNotEmpty) Text(m.note, style: reading),
-              if (m.isEmpty) Text('Add songs here, or find one anywhere. $optionsHint on it and choose Add to a mixtape.', style: reading),
+              if (m.isEmpty) Text('Add songs here, or press one anywhere and choose Add to a mixtape.', style: reading),
             ];
             return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(crossAxisAlignment: wide ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [

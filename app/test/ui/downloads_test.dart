@@ -63,6 +63,7 @@ void main() {
     expect(labels(t).first, song.title);
     await shoot(t, 'downloads');
     await choose(t, song.title);
+    await choose(t, 'Play');
     expect(r.player.state.value.current, song);
     r.app.nav.pop();
 

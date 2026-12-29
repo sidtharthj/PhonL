@@ -121,7 +121,7 @@ class UpNextDisplay extends StatelessWidget {
       scale: scale,
       top: !joined,
       child: ListenableBuilder(
-        listenable: Listenable.merge([app.player.state, app.library]),
+        listenable: Listenable.merge([app.player.state, app.library, app.similar.asking]),
         builder: (context, _) {
           final s = app.player.state.value, first = s.index + 1, left = s.queue.length - first;
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -200,11 +200,13 @@ class UpNextDisplay extends StatelessWidget {
           child: Text(
             s.queue.isEmpty
                 ? 'The queue is empty. Songs you play line up here.'
+                : app.similar.asking.value
+                ? 'Looking for songs like this one.'
                 : switch (s.loop) {
                     LoopMode.one => 'This is the last song, and it repeats.',
                     _ when app.deck.playing != null => _afterSide(s),
                     LoopMode.all => 'This is the last song. After it the queue starts again.',
-                    LoopMode.off => 'This is the last song. Hold the scroll knob on another one to add it.',
+                    LoopMode.off => 'This is the last song. Press another one and choose Add to queue.',
                   },
             style: readingText(skin.ink, size: 16),
             overflow: TextOverflow.ellipsis,

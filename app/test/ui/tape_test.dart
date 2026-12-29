@@ -625,7 +625,12 @@ void main() {
       await shoot(t, 'search_live');
       await t.tap(find.text('Last bus home'));
       await settle(t);
-      expect(r.player.state.value.current, songs[0]);
+      expect(r.player.state.value.current, isNull);
+      await t.tap(find.text('Play'));
+      await settle(t);
+      final s = r.player.state.value;
+      expect((s.current, s.sourceLabel), (songs[0], 'Songs like Last bus home'));
+      expect(s.queue, songs, reason: 'songs like it, not what else was found');
       expect(r.library.settings['searches'], '["harb"]');
     });
 

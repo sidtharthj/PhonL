@@ -203,6 +203,7 @@ void main() {
     await back(t, r);
     expect(r.app.nav.top.name, isNull);
     await choose(t, r, m.sideB[1].title);
+    await choose(t, r, 'Play');
     await tapeIn(t);
     s = r.player.state.value;
     expect((s.current, s.sourceLabel), (m.sideB[1], sideLabel(m, TapeSide.b)));
@@ -447,6 +448,7 @@ void main() {
     await openMixtape(t, r, 'x');
     expect(find.textContaining('Song ').evaluate().length, lessThan(20));
     await choose(t, r, 'Song 599');
+    await choose(t, r, 'Play');
     await tapeIn(t);
     expect(r.player.state.value.current, many.last);
   });

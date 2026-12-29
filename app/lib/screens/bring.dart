@@ -694,7 +694,7 @@ class _ChooseState extends State<_Choose> {
         for (final t in _own ?? (got == null || got.others.isEmpty ? [?now] : got.others))
           trackRow(app, t,
               glyph: t == now ? Glyph.check : null,
-              onSelect: () => done(() => t == now ? f.accept(i) : f.choose(i, t))),
+              pick: () => done(() => t == now ? f.accept(i) : f.choose(i, t))),
         WheelRow('Search myself', glyph: Glyph.search, chevron: true, onSelect: () => _search(app)),
         WheelRow('Leave it out', onSelect: () => done(() => f.drop(i))),
       ],

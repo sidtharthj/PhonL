@@ -18,7 +18,7 @@ import 'sync.dart';
 import 'uninstall.dart';
 import 'update.dart';
 
-const appVersion = '2.8.0';
+const appVersion = '2.8.1';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -237,33 +237,35 @@ class ControlsScreen extends StatelessWidget {
     final stereo = StereoScope.of(context);
     return PlainPage([
       if (stereo) ...const [
-        ('Scroll', 'Turn it to move through a list and press it to select. Hold it on a song for more options.'),
+        ('Scroll', 'Turn it to move through a list and press it to select. A song then shows what you can do with it. Play comes first, so pressing twice plays it.'),
         ('Volume', 'Turn it for louder and softer. Press it to mute, and again to go back.'),
         ('Scale', 'The needle is the place in the song. Press or drag anywhere on the scale to go there.'),
         ('Keys', 'The long row leads straight to a page. A light shows where you are or what is on.'),
       ] else ...const [
         ('Wheel', 'Turn to move through a list. On Now playing it sets the volume.'),
         ('Centre button',
-            'Select. Hold it on a song for more options. On Now playing, press it to turn the wheel into a seek control.'),
+            'Select. A song then shows what you can do with it. Play comes first, so pressing twice plays it. '
+                'On Now playing, press it to turn the wheel into a seek control, and hold it for the song\'s options.'),
         ('MENU', 'Go back. Hold it to go home.'),
+        ('Small buttons', 'The three dots open the options of a song, in a list or on Now playing. The arrow goes back.'),
       ],
       (
         'Mixtapes',
         'A mixtape is a playlist with two sides. When side A is over it turns itself over and plays side B. '
-            '$optionsHint on any song to put it on one.'
+            'Press any song to put it on one.'
       ),
       const ('Cover', 'Press and hold to see the original picture.'),
       (
         'Keyboard',
-        'Up and down move through a list, enter selects, shift and enter opens options, escape goes back, space plays and '
+        'Up and down move through a list, enter selects, escape goes back, space plays and '
             'pauses, left and right change song, plus and minus set the volume, slash opens search.'
             '${desktopHousing == null ? '' : ' F11 changes between pocket player and stereo.'}'
       ),
       (
         'Mouse',
         stereo
-            ? 'The mouse wheel moves through the list, and over a knob it turns that knob. Right-click a song for options.'
-            : 'The mouse wheel turns the wheel. Right-click a song for options.'
+            ? 'The mouse wheel moves through the list, and over a knob it turns that knob.'
+            : 'The mouse wheel turns the wheel.'
       ),
     ]);
   }
@@ -292,8 +294,8 @@ class CreditsScreen extends StatelessWidget {
   const CreditsScreen({super.key});
   @override
   Widget build(BuildContext context) => PlainPage([
-        ('Songs', 'Every song belongs to its artist. $optionsHint on a song and choose credit to see its page.'),
-        ('YouTube', 'Songs play in YouTube\'s own player, under YouTube\'s terms of service. PhonL is not made or approved by YouTube.'),
+        ('Songs', 'Every song belongs to its artist. Press a song and choose Credit and link to see its page.'),
+        ('YouTube', 'Songs come from YouTube, and its own player shows their video. PhonL is not made or approved by YouTube.'),
         ('Typefaces', 'Pixelify Sans by Stefie Justprince, Atkinson Hyperlegible by the Braille Institute and Righteous by Astigmatic, all under the SIL Open Font License.'),
       ]);
 }

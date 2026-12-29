@@ -86,8 +86,7 @@ and the covers are redrawn dot by dot to match.
 |---|---|
 | **Liked songs and history** | One press on the heart, and it is there tomorrow |
 | **Your own files** | Add the music you have. It plays on in the background |
-| **Queue** | Play next, add to the end, jump, remove |
-| **Similar songs** | One song leads to the next |
+| **Queue** | Search for one song, and others like it follow. What you add yourself goes first |
 | **Sleep timer** | 10 to 90 minutes, and the music stops |
 | **Your account, or none** | Play as a guest, or sign in with YouTube on Google's own page |
 | **Media keys** | Headset buttons, lock screen and keyboard all work |

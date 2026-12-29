@@ -46,8 +46,8 @@ class DownloadsScreen extends StatelessWidget {
       listenable: Listenable.merge([d, app.player.state]),
       builder: (_, _) {
         final songs = d.songs, coming = d.coming, failed = d.failed;
-        WheelRow other(Track t, String detail, VoidCallback act) => WheelRow(t.title,
-            sub: t.artist, detail: detail, glyph: Glyph.down, onSelect: act, onMore: () => openSongOptions(app, t));
+        WheelRow other(Track t, String detail) =>
+            trackRow(app, t, detail: detail, glyph: Glyph.down, play: () => app.play([t], 0, label: 'Downloads'));
         void again(List<Track> all) {
           final videos = all.where(d.wantedVideo).toList(), sounds = all.where((t) => !d.wantedVideo(t)).toList();
           if (videos.isNotEmpty) app.download(videos, video: true);
@@ -59,16 +59,16 @@ class DownloadsScreen extends StatelessWidget {
               ? const MessagePanel(
                   glyph: Glyph.down,
                   title: 'No downloads yet',
-                  text: 'Choose Download in the options of a song. It then plays without a connection, on this device.')
+                  text: 'Press a song and choose Download. It then plays without a connection, on this device.')
               : null,
           rows: [
             if (d.onBreak case final b?)
               WheelRow('Try now', glyph: Glyph.loop, sub: b.why.message, detail: 'Or at ${timeOfDay(b.until)}', onSelect: d.tryNow),
             for (final t in coming)
-              other(t, d.stage(t) == DownloadStage.running ? percent(d.progress) : 'Waiting', () => openSongOptions(app, t)),
+              other(t, d.stage(t) == DownloadStage.running ? percent(d.progress) : 'Waiting'),
             if (failed.length > 1) WheelRow('Try all again', glyph: Glyph.loop, onSelect: () => again(failed)),
-            for (final t in failed) other(t, 'Failed', () => again([t])),
-            for (final (i, t) in songs.indexed) trackRow(app, t, onSelect: () => app.play(songs, i, label: 'Downloads')),
+            for (final t in failed) other(t, 'Failed'),
+            for (final (i, t) in songs.indexed) trackRow(app, t, play: () => app.play(songs, i, label: 'Downloads')),
             if (songs.isEmpty) WheelRow('Search for music', chevron: true, onSelect: app.openSearch),
           ],
         );

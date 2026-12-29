@@ -232,12 +232,11 @@ class _SearchScreenState extends State<SearchScreen> {
           rows = [
             for (var i = 0; i < found.length; i++)
               trackRow(app, found[i],
-                  onSelect: to == null
-                      ? () {
-                          if (_preview case final q?) _remember(app, q);
-                          app.play(found, i, label: 'Search: $_asked');
-                        }
-                      : () => putOnTape(app, to, found[i]),
+                  play: () {
+                    if (_preview case final q?) _remember(app, q);
+                    app.playSong(found[i]);
+                  },
+                  pick: to == null ? null : () => putOnTape(app, to, found[i]),
                   glyph: on.contains(found[i]) ? Glyph.check : null),
             if (_preview != null) WheelRow('All results', glyph: Glyph.search, chevron: true, onSelect: _search),
           ];

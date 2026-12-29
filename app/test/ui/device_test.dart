@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:phonl/core/contracts.dart';
 import 'package:phonl/core/models.dart';
 import 'package:phonl/device/click_wheel.dart';
+import 'package:phonl/device/device_shell.dart';
+import 'package:phonl/device/side_key.dart';
 import 'package:phonl/device/wheel_list.dart';
 import 'package:phonl/screens/account.dart';
 import 'package:phonl/screens/now_playing.dart';
@@ -145,8 +147,77 @@ void main() {
     expect(row(t), 1, reason: 'one notch is one row, even over a list');
     await t.tap(find.text('Paper kites'));
     await settle(t);
+    expect((title(r), r.player.state.value.current), ('Song options', null));
+    await t.tap(find.text('Play'));
+    await settle(t);
     expect(title(r), 'Now playing');
     expect(r.player.state.value.current, songs[3]);
+    r.app.input.menu();
+    await settle(t);
+    expect(title(r), 'Liked songs');
+  });
+
+  testWidgets('a press on a song never interrupts the one that plays', (t) async {
+    final r = Rig()..fill();
+    await show(t, r);
+    r.player.put(queue: [songs[5], songs[6]], index: 0, status: PlayerStatus.playing);
+    unawaited(r.app.nav.push('Liked songs', (_) => const LikedScreen()));
+    await settle(t);
+    await t.tapAt(ring(t, 0, 0));
+    await settle(t);
+    expect((title(r), r.player.state.value.current), ('Song options', songs[5]));
+    r.app.input
+      ..step(1)
+      ..step(1);
+    await t.pump();
+    await t.tapAt(ring(t, 0, 0));
+    await settle(t);
+    expect(r.player.state.value.queue, containsAll([songs[5], songs[6], songs[0]]));
+    expect((r.player.state.value.index, r.app.nav.notice.value), (0, 'Added to the queue.'));
+  });
+
+  testWidgets('the small keys beside the wheel open the options and go back', (t) async {
+    final r = Rig()..fill();
+    await show(t, r);
+    Finder key(String label) => find.byWidgetPredicate((w) => w is SideKey && w.label == label);
+    await t.tap(key('Options'));
+    await settle(t);
+    expect((title(r), r.app.nav.notice.value), ('Home', 'No options here.'));
+    unawaited(r.app.nav.push('Liked songs', (_) => const LikedScreen()));
+    await settle(t);
+    await t.tap(key('Options'));
+    await settle(t);
+    expect(title(r), 'Song options');
+    await t.tap(key('Back'));
+    await settle(t);
+    expect(title(r), 'Liked songs');
+    r.player.put(queue: songs, index: 0, status: PlayerStatus.playing);
+    r.app.openNowPlaying();
+    await settle(t);
+    await t.tap(key('Options'));
+    await settle(t);
+    expect(title(r), 'Options');
+    await t.longPress(key('Back'));
+    await settle(t);
+    expect(title(r), 'Home');
+  });
+
+  test('the small keys touch neither the wheel nor the screen, at any size', () {
+    for (var w = 360.0; w <= 1800; w += 60) {
+      for (var h = 360.0; h <= 1300; h += 47) {
+        if (h < 640 && w <= h * 1.15 || w > h * 1.15 && w < 640) continue;
+        for (final top in const [0.0, 9.0, 40.0]) {
+          final l = deviceLayout(Size(w, h), EdgeInsets.only(top: top)), k = sideKeys(sideKeyRoom(l), l.wheelCentre, l.wheel);
+          for (final at in [k.left, k.right]) {
+            final why = '$w x $h, $top';
+            expect((at - l.wheelCentre).distance, greaterThan(l.wheel / 2 + k.size / 2), reason: why);
+            expect(l.screen.overlaps(Rect.fromCircle(center: at, radius: k.size / 2)), isFalse, reason: why);
+            expect((Offset.zero & Size(w, h)).contains(at - Offset(k.size / 2, k.size / 2)), isTrue, reason: why);
+            expect((Offset.zero & Size(w, h)).contains(at + Offset(k.size / 2, k.size / 2)), isTrue, reason: why);
+          }
+        }
+      }
+    }
   });
 
   testWidgets('options stay on their song when the next one starts', (t) async {

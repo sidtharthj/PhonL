@@ -10,6 +10,7 @@ import 'package:phonl/desktop/desktop_window.dart';
 import 'package:phonl/device/click_wheel.dart';
 import 'package:phonl/device/device_shell.dart';
 import 'package:phonl/device/dot_screen.dart';
+import 'package:phonl/device/side_key.dart';
 
 import '../ui/fakes.dart';
 import '../ui/shots_test.dart' show screens;
@@ -92,7 +93,7 @@ void main() {
     await show(t, Rig()..fill());
     final wheel = t.getRect(find.byType(ClickWheel)), screen = t.getRect(find.byType(DotScreen));
     // Beside the wheel, in the corner of its square, and on the rim of the screen.
-    for (final at in [Offset(8, wheel.center.dy), wheel.topLeft + const Offset(4, 4), Offset(screen.left - 5, screen.center.dy)]) {
+    for (final at in [Offset(8, wheel.center.dy), wheel.bottomLeft + const Offset(4, -4), Offset(screen.left - 5, screen.center.dy)]) {
       housing.calls.clear();
       await t.tapAt(at, kind: PointerDeviceKind.mouse);
       expect(housing.calls, ['drag'], reason: '$at');
@@ -100,6 +101,8 @@ void main() {
     housing.calls.clear();
     await t.tapAt(screen.center, kind: PointerDeviceKind.mouse);
     await t.tapAt(wheel.centerLeft + const Offset(20, 0), kind: PointerDeviceKind.mouse);
+    await t.tap(find.byType(SideKey).first, kind: PointerDeviceKind.mouse);
+    await t.tap(find.byType(SideKey).last, kind: PointerDeviceKind.mouse);
     expect(housing.calls, isEmpty);
     await t.tapAt(Offset(8, wheel.center.dy), kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
     expect(housing.calls, ['menu']);

@@ -587,12 +587,20 @@ void main() {
     }
   });
 
-  testWidgets('up next: press plays, right-click offers more, the heading opens the queue', (t) async {
+  testWidgets('up next: a press offers to play it and more, the heading opens the queue', (t) async {
     final r = rig();
     await showBig(t, r);
     final next = find.byType(UpNextDisplay);
     Finder there(String s) => find.descendant(of: next, matching: find.text(s));
     await t.tap(there(songs[2].title));
+    await settle(t);
+    expect(r.player.state.value.index, 0);
+    await t.tap(there(songs[3].title));
+    await settle(t);
+    expect(r.app.nav.pages.where((p) => p.title.value == 'Song options'), hasLength(1));
+    await t.tap(there(songs[2].title));
+    await settle(t);
+    await t.tap(find.text('Play'));
     await settle(t);
     expect(r.player.state.value.index, 2);
     expect(there(songs[2].title), findsNothing);

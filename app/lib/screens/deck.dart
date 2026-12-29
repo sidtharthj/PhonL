@@ -110,9 +110,7 @@ class TapeDeck {
       if (had.contains(s.queue[i]) && !has.contains(s.queue[i])) _player.removeAt(i).ignore();
     }
     final queued = s.queue.toSet();
-    for (final t in now) {
-      if (!had.contains(t) && !queued.contains(t)) _player.addToQueue(t).ignore();
-    }
+    _player.addToEnd([for (final t in now) if (!had.contains(t) && !queued.contains(t)) t]).ignore();
   }
 
   /// What plays once the current side is over; null when that is the end. [around] is set when the tape is to start

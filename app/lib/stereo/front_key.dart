@@ -137,7 +137,7 @@ class _FrontKeyState extends State<FrontKey> {
     final w = widget, u = w.u;
     final symbol = w.print == null
         ? null
-        : CustomPaint(size: Size.square((w.text == null ? 30 : 23) * u), painter: _PrintPainter(w.print!, ink));
+        : CustomPaint(size: Size.square((w.text == null ? 30 : 23) * u), painter: PrintPainter(w.print!, ink));
     if (w.text == null) return symbol ?? const SizedBox();
     final words = Text(w.text!, style: keyStyle(ink, w.size), textScaler: TextScaler.noScaling, maxLines: 1, softWrap: false);
     return FittedBox(
@@ -226,8 +226,8 @@ class _KeyPainter extends CustomPainter {
 }
 
 /// Symbols on a grid of 24.
-class _PrintPainter extends CustomPainter {
-  _PrintPainter(this.print, this.ink);
+class PrintPainter extends CustomPainter {
+  PrintPainter(this.print, this.ink);
   final Print print;
   final Color ink;
 
@@ -338,5 +338,5 @@ class _PrintPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PrintPainter o) => o.print != print || o.ink != ink;
+  bool shouldRepaint(PrintPainter o) => o.print != print || o.ink != ink;
 }

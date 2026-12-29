@@ -10,6 +10,7 @@ import '../core/contracts.dart';
 import '../core/models.dart';
 import '../data/codec.dart';
 import 'playlist_page.dart';
+import 'song_radio.dart';
 import 'source_http.dart';
 
 /// YouTube's own pages, over a safe connection.
@@ -152,11 +153,46 @@ class YouTubeSource implements MusicSource {
   }
 
   @override
-  Future<List<Track>> related(Track seed) => _run((yt) async {
-        final video = await yt.videos.get(_videoId(seed.id));
-        final found = await yt.videos.getRelatedVideos(video);
-        return _tracks(found ?? const <Video>[]).where((t) => t.id != seed.id).toList();
-      });
+  Future<List<Track>> related(Track seed) async {
+    final id = _videoId(seed.id), guard = YouTubeGuard(_client);
+    Future<List<Track>> ask(String host, String client, String version, String list) async {
+      final r = await guard
+          .post(Uri.https(host, '/youtubei/v1/next', {'prettyPrint': 'false'}),
+              headers: {'content-type': 'application/json', 'origin': 'https://$host'},
+              body: jsonEncode({
+                'context': {'client': {'clientName': client, 'clientVersion': version, 'hl': 'en'}},
+                'videoId': id,
+                'playlistId': '$list$id',
+              }))
+          .timeout(const Duration(seconds: 20));
+      if (r.statusCode != 200) throw statusFailure(_name, r.statusCode);
+      return {
+        for (final s in readRadio(jsonDecode(utf8.decode(r.bodyBytes))))
+          if (isYouTubeId(s.id) && s.id != id)
+            Track(
+              id: 'youtube:${s.id}',
+              title: _text(s.title, 'Untitled'),
+              artist: _artist(s.artist),
+              duration: s.duration,
+              artUrl: youTubeCover(s.id),
+              link: youTubePage(s.id),
+            ),
+      }.toList();
+    }
+
+    try {
+      // YouTube Music knows songs from other videos, and what goes with them.
+      try {
+        final found = await ask('music.youtube.com', 'WEB_REMIX', '1.20250101.01.00', 'RDAMVM');
+        if (found.isNotEmpty) return found;
+      } catch (e) {
+        if (guard.refusal != null || errorFailure(_name, e).kind == FailureKind.offline) rethrow;
+      }
+      return await ask('www.youtube.com', 'WEB', '2.20250101.00.00', 'RD');
+    } catch (e) {
+      throw guard.refusal ?? youTubeTrouble(e);
+    }
+  }
 
   @override
   void close() {

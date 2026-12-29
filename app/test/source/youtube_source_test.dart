@@ -98,6 +98,49 @@ void main() {
     expect((await found('Marlo Finch', 'Covered by me · Somebody')).credits, isNull);
   });
 
+  group('songs that go with one', () {
+    const seed = Track(id: 'youtube:$id', title: 'x', artist: 'y', duration: Duration(seconds: 1));
+    Map<String, Object?> runs(List<String> all) => {'runs': [for (final s in all) {'text': s}]};
+    Map<String, Object?> next(String id, String title, List<String> by, String? length, {bool gone = false}) => {
+          'playlistPanelVideoWrapperRenderer': {
+            'primaryRenderer': {
+              'playlistPanelVideoRenderer': {
+                'videoId': id,
+                'title': runs([title]),
+                'longBylineText': runs(by),
+                if (length != null) 'lengthText': runs([length]),
+                if (gone) 'unplayableText': runs(['Gone']),
+              }
+            }
+          }
+        };
+    final radio = json({'contents': [
+      next(id, 'Itself', ['Band'], '3:20'),
+      next('aaaaaaaaaaa', 'Crawling', ['Band', ' & ', 'Mina', ' • ', '503M views'], '3:37'),
+      next('bbbbbbbbbbb', 'Long one', ['Queen - Topic'], '1:02:03'),
+      next('ccccccccccc', 'Live', ['Band'], null),
+      next('ddddddddddd', 'Gone', ['Band'], '3:00', gone: true),
+    ]});
+
+    test('come from YouTube Music', () async {
+      final f = FakeHost((_) => radio), found = await YouTubeSource(client: f.client).related(seed);
+      expect([for (final t in found) (t.id, t.title, t.artist, t.duration.inSeconds)],
+          [('youtube:aaaaaaaaaaa', 'Crawling', 'Band & Mina', 217), ('youtube:bbbbbbbbbbb', 'Long one', 'Queen', 3723)]);
+      expect(f.requests.single.url.host, 'music.youtube.com');
+      expect(f.requests.single.body, contains('RDAMVM$id'));
+    });
+
+    test('come from YouTube itself when that has nothing, but not after a refusal', () async {
+      for (final nothing in [json(const <String, Object?>{}), http.Response('', 400), http.Response('<html>', 200)]) {
+        final f = FakeHost((r) => r.url.host.startsWith('music') ? nothing : radio);
+        expect(await YouTubeSource(client: f.client).related(seed), hasLength(2));
+      }
+      final f = FakeHost((_) => http.Response('', 429));
+      await expectLater(YouTubeSource(client: f.client).related(seed), failsWith(FailureKind.rateLimited));
+      expect(f.requests, hasLength(1));
+    });
+  });
+
   group('a refusal is final: nothing is sent after it', () {
     final signIn = player(status: 'LOGIN_REQUIRED', reason: 'Sign in to confirm you’re not a bot');
     for (final (name, make, kind) in <(String, FakeHost Function(), FailureKind)>[

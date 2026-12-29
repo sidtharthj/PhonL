@@ -354,11 +354,28 @@ void main() {
       r.play('ab');
       r.go(() => r.player.playNext(track('x')));
       r.go(() => r.player.addToQueue(track('y')));
-      expect(r.titles, ['a', 'x', 'b', 'y']);
+      expect(r.titles, ['a', 'x', 'y', 'b']);
       r.go(() => r.player.jumpTo(3));
-      expect(r.engine.heard, 'y');
+      expect(r.engine.heard, 'b');
       r.go(() => r.player.jumpTo(9));
-      expect(r.title, 'y');
+      expect(r.title, 'b');
+    });
+
+    check('what the user adds comes in turn, before the rest, also after shuffling', (r) {
+      r.play('abcdef');
+      for (final c in ['x', 'y', 'z']) {
+        r.go(() => r.player.addToQueue(track(c)));
+      }
+      r.go(() => r.player.addToEnd([track('g'), track('h')]));
+      expect(r.titles.join(), 'axyzbcdefgh');
+      r.go(r.player.next);
+      r.go(() => r.player.addToQueue(track('w')));
+      expect((r.titles.join(), r.title), ('axyzwbcdefgh', 'x'));
+      r.go(() => r.player.setShuffle(true));
+      expect(r.titles.take(4).join(), 'xyzw');
+      expect(r.titles, hasLength(12));
+      r.go(() => r.player.setShuffle(false));
+      expect((r.titles.join(), r.title), ('axyzwbcdefgh', 'x'));
     });
 
     check('adding to an empty queue is ready but silent', (r) {
@@ -398,7 +415,7 @@ void main() {
       expect(r.titles[1], 'x');
       r.go(() => r.player.removeAt(r.titles.indexOf('a')));
       r.go(() => r.player.setShuffle(false));
-      expect((r.titles.join(), r.title), ('bcdxefghz', 'd'));
+      expect((r.titles.join(), r.title), ('bcdxzefgh', 'd'));
     });
 
     check('the same song twice keeps its place through shuffle', (r) {
