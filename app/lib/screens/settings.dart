@@ -17,7 +17,7 @@ import 'sync.dart';
 import 'uninstall.dart';
 import 'update.dart';
 
-const appVersion = '2.9.0';
+const appVersion = '2.9.2';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -41,7 +41,7 @@ class SettingsScreen extends StatelessWidget {
           WheelRow('Sync now', detail: syncWhen(sync.state.value), onSelect: () => unawaited(sync.now())),
         WheelRow('Color', detail: Skin.at(lib.setting('skin', Skin.usual)).name, chevron: true, onSelect: () => open('Color', const SkinScreen())),
         WheelRow('Sound volume', chevron: true, onSelect: () => open('Sound volume', const SoundScreen())),
-        if (app.system.hasHaptics) toggle('Vibration', 'haptics', true),
+        if (app.system.hasHaptics) WheelRow('Vibration', chevron: true, onSelect: () => open('Vibration', const VibrationScreen())),
         toggle('Pixel covers', 'pixelArt', true),
         if (app.downloads != null)
           WheelRow('Sound from YouTube',
@@ -62,17 +62,55 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-/// A level for each sound. Pressing a row turns the wheel into its volume control, until the next press.
-class SoundScreen extends StatefulWidget {
+/// A level for each sound.
+class SoundScreen extends StatelessWidget {
   const SoundScreen({super.key});
   @override
-  State<SoundScreen> createState() => _SoundScreenState();
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context), stereo = StereoScope.of(context) || desktopHousing != null;
+    return LevelList<SoundPart>(
+      parts: [
+        for (final p in SoundPart.values)
+          if (stereo || !p.stereo) p,
+      ],
+      all: SoundPart.values,
+      level: app.soundLevel,
+      normal: app.normalLevel,
+      whenReset: 'All sounds are reset.',
+    );
+  }
 }
 
-class _SoundScreenState extends State<SoundScreen> {
+/// How strongly the phone buzzes for the wheel and for the buttons.
+class VibrationScreen extends StatelessWidget {
+  const VibrationScreen({super.key});
+  @override
+  Widget build(BuildContext context) => LevelList<FeelPart>(
+        parts: FeelPart.values,
+        all: FeelPart.values,
+        level: AppScope.of(context).feelLevel,
+        normal: (p) => p.normal,
+        whenReset: 'The vibration is reset.',
+      );
+}
+
+/// Levels that are set with the wheel: pressing a row turns the wheel into its control, until the next press.
+class LevelList<T extends LevelPart> extends StatefulWidget {
+  const LevelList({super.key, required this.parts, required this.all, required this.level, required this.normal, required this.whenReset});
+  final List<T> parts;
+
+  /// What "Reset all" resets, with those that are not shown at the moment.
+  final List<T> all;
+  final int Function(T part) level, normal;
+  final String whenReset;
+  @override
+  State<LevelList<T>> createState() => _LevelListState<T>();
+}
+
+class _LevelListState<T extends LevelPart> extends State<LevelList<T>> {
   final _list = GlobalKey<WheelListState>();
   late App _app;
-  SoundPart? _part;
+  T? _part;
   int _level = 0;
 
   @override
@@ -81,28 +119,28 @@ class _SoundScreenState extends State<SoundScreen> {
     _app = AppScope.of(context);
   }
 
-  /// Kept when the page is left halfway as well: it is what was heard last.
+  /// Kept when the page is left halfway as well: it is what was heard or felt last.
   void _keep() {
     final part = _part;
     if (part == null) return;
     _part = _app.feedback.setting = null;
-    if (_level != _app.soundLevel(part)) _app.attempt(() => _app.library.setSetting(part.setting, _level));
+    if (_level != widget.level(part)) _app.attempt(() => _app.library.setSetting(part.setting, _level));
   }
 
-  void _press(SoundPart part) {
+  void _press(T part) {
     final before = _part;
     setState(_keep);
     if (before == part) return;
     setState(() {
       _part = _app.feedback.setting = part;
-      _level = _app.soundLevel(part).clamp(0, SoundPart.levels);
+      _level = widget.level(part).clamp(0, LevelPart.levels);
     });
     _app.feedback.sample(_level);
   }
 
   bool _turn(WheelTurn t) {
     if (_part == null) return false;
-    final to = (_level + t.detents.sign).clamp(0, SoundPart.levels);
+    final to = (_level + t.detents.sign).clamp(0, LevelPart.levels);
     if (to != _level) setState(() => _level = to);
     _app.feedback.sample(to);
     return true;
@@ -117,7 +155,7 @@ class _SoundScreenState extends State<SoundScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final app = _app, lib = app.library, stereo = StereoScope.of(context) || desktopHousing != null;
+    final app = _app, lib = app.library;
     return ListenableBuilder(
       listenable: lib,
       builder: (_, _) => WheelList(
@@ -129,24 +167,23 @@ class _SoundScreenState extends State<SoundScreen> {
           return true;
         },
         rows: [
-          for (final p in SoundPart.values)
-            if (stereo || !p.stereo)
-              () {
-                final here = p == _part, level = here ? _level : app.soundLevel(p).clamp(0, SoundPart.levels);
-                final words = level == 0 ? 'Off' : '${level * 100 ~/ SoundPart.levels}%';
-                return WheelRow(p.label,
-                    glyph: here ? Glyph.move : null,
-                    detail: words,
-                    semantics: here ? '${p.label}, $words. Turn to change it, press when done' : null,
-                    onSelect: () => _press(p));
-              }(),
+          for (final p in widget.parts)
+            () {
+              final here = p == _part, level = here ? _level : widget.level(p).clamp(0, LevelPart.levels);
+              final words = level == 0 ? 'Off' : '${level * 100 ~/ LevelPart.levels}%';
+              return WheelRow(p.label,
+                  glyph: here ? Glyph.move : null,
+                  detail: words,
+                  semantics: here ? '${p.label}, $words. Turn to change it, press when done' : null,
+                  onSelect: () => _press(p));
+            }(),
           WheelRow('Reset all', onSelect: () {
             setState(_keep);
             app.attempt(() async {
-              for (final p in SoundPart.values) {
-                if (app.soundLevel(p) != app.normalLevel(p)) await lib.setSetting(p.setting, app.normalLevel(p));
+              for (final p in widget.all) {
+                if (widget.level(p) != widget.normal(p)) await lib.setSetting(p.setting, widget.normal(p));
               }
-            }, done: 'All sounds are reset.');
+            }, done: widget.whenReset);
           }),
         ],
       ),

@@ -93,18 +93,25 @@ class MainActivity : AudioServiceActivity() {
     private var pool: SoundPool? = null
     private var ticks = listOf<Int>()
 
-    private fun buzz(press: Boolean) {
-        if (!vibrator.hasVibrator()) return
+    /** A click of the phone's own can be made weaker. Where there is none a plain buzz is, or else a shorter one. */
+    private fun buzz(press: Boolean, strength: Float) {
+        if (!vibrator.hasVibrator() || strength <= 0) return
+        val click = VibrationEffect.Composition.PRIMITIVE_CLICK
+        val full = if (press) 30 else 20
+        val shorter = (8 + (full - 8) * strength).toLong()
         val effect = when {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
-                VibrationEffect.createPredefined(if (press) VibrationEffect.EFFECT_HEAVY_CLICK else VibrationEffect.EFFECT_CLICK)
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && vibrator.areAllPrimitivesSupported(click) ->
+                VibrationEffect.startComposition().addPrimitive(click, strength).compose()
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && vibrator.hasAmplitudeControl() ->
+                // The weakest of these cannot be felt at all, so it starts a little higher.
+                VibrationEffect.createOneShot(full.toLong(), (25 + 230 * strength).toInt().coerceIn(1, 255))
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ->
-                VibrationEffect.createOneShot(if (press) 30 else 15, if (press) 255 else 170)
+                VibrationEffect.createOneShot(shorter, VibrationEffect.DEFAULT_AMPLITUDE)
             else -> null
         }
         // Not as a touch: many phones have the vibration for touches off, and this one has a setting of its own.
         when {
-            effect == null -> @Suppress("DEPRECATION") vibrator.vibrate(if (press) 30 else 15)
+            effect == null -> @Suppress("DEPRECATION") vibrator.vibrate(shorter)
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
                 vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_MEDIA))
             else -> @Suppress("DEPRECATION") vibrator.vibrate(
@@ -136,7 +143,7 @@ class MainActivity : AudioServiceActivity() {
     private fun listenForFeel(channel: MethodChannel) = channel.setMethodCallHandler { call, result ->
         try {
             when (call.method) {
-                "buzz" -> buzz(call.arguments == "press")
+                "buzz" -> buzz(call.argument<String>("what") == "press", call.argument<Double>("strength")!!.toFloat())
                 "wheel" -> tick(call.argument<Int>("take")!!, call.argument<Double>("volume")!!.toFloat())
                 else -> return@setMethodCallHandler result.notImplemented()
             }

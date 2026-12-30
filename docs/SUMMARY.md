@@ -1,6 +1,6 @@
 # PhonL: summary
 
-Last updated: 30 Dec 2026. Version 2.9.0.
+Last updated: 30 Dec 2026. Version 2.9.2.
 
 ## Where things are
 
@@ -15,6 +15,19 @@ Last updated: 30 Dec 2026. Version 2.9.0.
 - **Downloads on the Mac.** The app's own downloader is gone, because YouTube refused it nearly every time, and yt-dlp is not on the Mac yet.
   The system's sandbox keeps the app from starting a program from outside. The idea: put `yt-dlp_macos` into the app when GitHub builds it.
   Until then the Mac app shows no downloads.
+
+## New in 2.9.2
+
+There was no 2.9.1.
+
+- **Vibration has a page of its own** in the settings, in place of the switch (`VibrationScreen`, `FeelPart`): a strength for the wheel, 40% at
+  first, and one for the buttons, 60%, both weaker than in 2.9.0. It works like the sound page, and both are now one list (`LevelList`). 0% is
+  off, and who had the switch off starts there. They are kept as `level_feel_wheel` and `level_feel_press`, so phones share them and backups
+  take them along.
+  - `MainActivity.buzz`: a phone that has a click of its own plays that one weaker (`PRIMITIVE_CLICK`, from Android 11). Others get a plain buzz
+    of that strength, and those that know only on and off get a shorter one.
+- **A new logo:** the click wheel in Tuxedo's colors on a black square with round corners. `make_icon.py` now writes every size straight to where
+  Windows, the Mac and Android look for it, also for the tray (`assets/tray.png`) and the menu bar (`assets/tray_mac.png`).
 
 ## New in 2.9.0
 
@@ -42,7 +55,7 @@ What was begun as 2.8.1 is in here too; there was no release of that name.
 - **Seven themes**, 13 in all: Pearl, Espresso and Pine of one tone; Bumblebee and Flamingo of two; Dusk and Slate dark, but not black.
   **Six more label colors**, 12 in all. An older PhonL shows the new ones as Chalk.
 - **Android: vibration and the wheel's sound** go through `MainActivity.kt` (`AndroidFeel`, channel `phonl/feel`). Flutter's own buzz follows the
-  phone's setting for touches. This one counts as media and has its own switch in the settings. The wheel has louder, longer takes for phones
+  phone's setting for touches. This one counts as media and has its own place in the settings. The wheel has louder, longer takes for phones
   (`wheel_phone_*.wav`) and a `SoundPool`, as a music player was too slow for it.
 - **Gone:** the About page, and the YouTube account page with everything behind it. Signing in is for the sync (Google) and for importing
   playlists (Google and Spotify). YouTube's own player is always a guest. A sign-in left from before is ended once, at the first start.
@@ -172,7 +185,7 @@ What was begun as 2.8.1 is in here too; there was no release of that name.
 
 ## New in 2.5
 
-- **The app is called PhonL**, with a new logo (`app/assets/icon/make_icon.py`): a slender player with P and L on its screen.
+- **The app is called PhonL**, with a logo of its own: a slender player with P and L on its screen, up to 2.9.0.
   Some names stay on purpose, because the systems find the library or the app by them: `com.soundlounge.soundlounge` (Android and Mac),
   the setup's `AppId`, `SLP` in front of mixtape codes, and `soundlounge` inside backups.
 - On Windows the library moves from `%APPDATA%\SoundLounge` to `%APPDATA%\PhonL` at the first start (`lib/data/app_folder.dart`), and the
@@ -268,8 +281,8 @@ What was begun as 2.8.1 is in here too; there was no release of that name.
 - 2.9.0, 30 Dec 2026: 955 automated tests pass here and on GitHub. Four songs that used to come in as concert versions are found as the studio
   recording on the real YouTube (`tool/match_check.dart`, `SET=concerts`).
 - 2.9.0 on the Android emulator, the released APK: it takes the place of 2.8.0; the vibrator gets a click for the wheel and a stronger one for a
-  press; a song from the search plays after about 18 seconds, goes on after leaving the app, and a similar one follows it. How it feels and
-  sounds on a real phone is still to be heard.
+  press; a song from the search plays after about 18 seconds, goes on after leaving the app, and a similar one follows it. On the owner's phone
+  everything worked, and the vibration was a little strong.
 - 2.9.0 on Windows, the real app: two songs play from their sound in the minimised window, one after the other. Mac at GitHub: files, a mixtape,
   the stereo, updating and uninstalling.
 - 2.8.0 on the owner's Android phone, 30 Dec 2026: songs go on with the screen locked, with a small gap between two; downloads play offline; of five

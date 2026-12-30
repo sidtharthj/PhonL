@@ -372,7 +372,7 @@ class DesktopWindow with WidgetsBindingObserver implements Housing {
   }
 
   void _addTray() {
-    final icon = native.Image.fromFile(_asset(Platform.isMacOS ? 'assets/tray_mac.png' : 'assets/icon.png'));
+    final icon = native.Image.fromFile(_asset(Platform.isMacOS ? 'assets/tray_mac.png' : 'assets/tray.png'));
     final tray = native.TrayIcon.create();
     if (tray == null) return;
     tray

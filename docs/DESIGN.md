@@ -16,9 +16,11 @@ If a screenshot reads as "retro game" before "music player", it is wrong.
 
 ## Logo
 
-A slender player standing upright, 0.6 times as wide as high: steel rim, blue front, P and L in Pixelify Sans on the screen above a
-small level meter, metal wheel, orange button. Alone on Windows, on a cream plate on Android and the Mac. Up to 32 px it has fewer and
-larger parts; at 16 px the letters are set dot by dot. Drawn by `app/assets/icon/make_icon.py`, no artwork of anybody else.
+The click wheel in the colors of Tuxedo, in the middle of a black square with round corners: a thin light edge, a dark metal wheel with 60
+ticks and a white notch, and play and pause on its silver button. No letters. The same everywhere; Android cuts the square to the shape its
+launcher uses. Up to 40 px it has no ticks and larger parts, and at 16 px the sign is set dot by dot. The menu bar of a Mac and Android's
+notification show only the ring with the sign, in one color. Drawn by `app/assets/icon/make_icon.py`, which puts every size where it belongs;
+the notification's is `ic_notification.xml`. No artwork of anybody else.
 
 ## Skins (shell / shell shadow / wheel / accent / screen bg / screen ink)
 
@@ -67,7 +69,8 @@ larger parts; at 16 px the letters are set dot by dot. Drawn by `app/assets/icon
 ## Input
 
 - Wheel: 24 detents per turn. Faster spinning accelerates lists of more than 30 rows. Every detent buzzes on Android, straight
-  from the phone's vibrator, at most once in 40 ms.
+  from the phone's vibrator, at most once in 40 ms. Wheel and buttons have a strength each, 40% and 60% at first, set by feel: turn, and
+  the new strength is felt at once.
 - Sound: small hard things touching. Presses are ceramic tiles, the wheel a nail along a tile's edge, the volume knob a metal
   ratchet, the scroll knob a rounder detent; stereo keys sound going down and coming up. Three takes of each, none longer than
   0.11 s, all synthesised. The wheel has takes of its own for a phone's small speaker, louder and clearer.

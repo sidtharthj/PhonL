@@ -32,7 +32,7 @@ class Heard extends NoFeedback {
   @override
   void keyUp() => all.add('up');
   @override
-  void sample(int level) => all.add('${setting?.name} $level');
+  void sample(int level) => all.add('${setting?.setting.substring('level_'.length)} $level');
 }
 
 void main() {
@@ -92,6 +92,75 @@ void main() {
     expect(levels(), [0, 0, 0, 0, 0, 10]);
     r.system.hasHaptics = false;
     expect(levels(), [6, 6, 6, 6, 6, 10]);
+  });
+
+  test('the phone is told what buzzes and how strongly, and nothing at 0', () async {
+    final binding = TestWidgetsFlutterBinding.ensureInitialized(), told = <Object?>[];
+    binding.defaultBinaryMessenger.setMockMethodCallHandler(AndroidFeel.channel, (call) async {
+      if (call.method == 'buzz') told.add(call.arguments);
+      return null;
+    });
+    addTearDown(() => binding.defaultBinaryMessenger.setMockMethodCallHandler(AndroidFeel.channel, null));
+    final levels = {FeelPart.wheel: 4, FeelPart.press: 6};
+    final feedback = DeviceFeedback(feel: (p) => levels[p]!, stereo: () => false, level: (_) => 0);
+    Future<List<Object?>> take() async {
+      await Future<void>.delayed(const Duration(milliseconds: 70));
+      final now = [...told];
+      told.clear();
+      return now;
+    }
+
+    feedback.tick();
+    feedback.tick();
+    feedback.press();
+    expect(await take(), [
+      {'what': 'wheel', 'strength': 0.4},
+      {'what': 'press', 'strength': 0.6},
+    ], reason: 'ticks closer together than 40 ms are one');
+
+    // While the buttons are being set the wheel does not buzz by itself.
+    feedback.setting = FeelPart.press;
+    feedback.tick();
+    feedback.sample(10);
+    expect(await take(), [
+      {'what': 'press', 'strength': 1.0},
+    ]);
+    feedback.sample(0);
+    feedback.setting = null;
+    levels.updateAll((_, _) => 0);
+    feedback.tick();
+    feedback.press();
+    expect(await take(), isEmpty);
+  });
+
+  test('the wheel and the buttons buzz gently at first, and not at all for who had it off', () async {
+    final r = Rig();
+    List<int> levels() => [for (final p in FeelPart.values) r.app.feelLevel(p)];
+    expect(levels(), [4, 6]);
+    r.library.settings['haptics'] = false;
+    expect(levels(), [0, 0]);
+    r.library.settings['level_feel_press'] = 3;
+    expect(levels(), [0, 3]);
+  });
+
+  testWidgets('the vibration is set like the sounds, and is felt on the way', (t) async {
+    final heard = Heard(), r = Rig(feedback: heard);
+    await show(t, r);
+    unawaited(r.app.nav.push('Vibration', (_) => const VibrationScreen()));
+    await settle(t);
+    expect([find.text('40%').evaluate().length, find.text('60%').evaluate().length], [1, 1]);
+    r.app.input.step(1);
+    r.app.input.select();
+    r.app.input.step(1);
+    await settle(t);
+    expect(heard.take(), ['tick', 'press', 'feel_press 6', 'tick', 'feel_press 7']);
+    r.app.input.select();
+    await settle(t);
+    expect(r.library.settings['level_feel_press'], 7);
+    r.library.settings['haptics'] = false;
+    await t.tap(find.text('Reset all'));
+    await settle(t);
+    expect([for (final p in FeelPart.values) r.app.feelLevel(p)], [4, 6]);
   });
 
   testWidgets('each sound has a level: press, turn, press', (t) async {

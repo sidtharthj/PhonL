@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="app/assets/icon.png" width="120" alt="The PhonL logo: a slender music player with P and L on its screen">
+<img src="app/assets/icon.png" width="120" alt="The PhonL logo: a silver click wheel button with play and pause, on a black square with round corners">
 
 # PhonL
 
@@ -126,12 +126,12 @@ follows the music and can be dragged, heavy knobs for volume and lists, a key fo
 
 ## Make it yours
 
-![Downloads, a volume for every sound, and the sleep timer](docs/yours.png)
+![Downloads, a volume for every sound, a strength for the vibration, and the sleep timer](docs/yours.png)
 
 | | |
 |---|---|
 | **Real sounds** | The wheel, the buttons, the knobs, the keys and the tape deck each have a sound, and a volume of their own |
-| **Vibration** | On a phone you feel every step of the wheel. Or not, if you switch it off |
+| **Vibration** | On a phone you feel every step of the wheel and every press. How strongly is up to you, for each of the two, down to nothing |
 | **Sleep timer** | 10 to 90 minutes, and the music stops |
 | **Shuffle and repeat** | For the queue and for every mixtape |
 | **Sound or video** | The cover by default, the video when you ask for it |

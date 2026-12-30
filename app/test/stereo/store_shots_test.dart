@@ -75,10 +75,11 @@ void main() {
     'sync': (t, r) async => unawaited(r.app.nav.push<void>('Google sync', (_) => const SyncScreen())),
     'sounds': (t, r) async {
       for (final (i, p) in SoundPart.values.indexed) {
-        r.library.settings[p.setting] = SoundPart.levels - i % 4;
+        r.library.settings[p.setting] = LevelPart.levels - i % 4;
       }
       unawaited(r.app.nav.push<void>('Sound volume', (_) => const SoundScreen()));
     },
+    'vibration': (t, r) async => unawaited(r.app.nav.push<void>('Vibration', (_) => const VibrationScreen())),
     'sleep': (t, r) async => unawaited(r.app.nav.push<void>('Sleep timer', (_) => const SleepScreen())),
     'color': (t, r) async => unawaited(r.app.nav.push<void>('Color', (_) => const SkinScreen())),
     'found': (t, r) async {

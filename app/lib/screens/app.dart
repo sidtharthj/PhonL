@@ -101,7 +101,7 @@ class App {
         DeviceFeedback(
           stereo: () => onStereo,
           level: soundLevel,
-          hapticsOn: () => system.hasHaptics && library.setting('haptics', true),
+          feel: (part) => system.hasHaptics ? feelLevel(part) : 0,
         );
     input = WheelInput(nav: nav, player: player, feedback: this.feedback, openSearch: openSearch, busy: () => deck.motion.value != null);
     deck = TapeDeck(this);
@@ -278,6 +278,9 @@ class App {
 
   /// A phone answers a press by buzzing, and is used among other people, so there only the tape is heard at first.
   int normalLevel(SoundPart part) => system.hasHaptics && part != SoundPart.tape ? 0 : part.normal;
+
+  /// Up to 2.9.0 there was only a switch, and who had it off feels nothing now either.
+  int feelLevel(FeelPart part) => library.setting(part.setting, library.setting('haptics', true) ? part.normal : 0);
 
   void toggleShuffle() => attempt(() => player.setShuffle(!player.state.value.shuffle));
 

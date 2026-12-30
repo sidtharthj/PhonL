@@ -23,25 +23,50 @@ enum PressSound {
   final SoundPart part;
 }
 
-/// What has a level of its own in Settings. [normal] is the level at first, out of [levels].
-enum SoundPart {
+/// What has a level of its own in Settings, from 0 to [levels]. [normal] is the level at first.
+sealed class LevelPart {
+  static const levels = 10;
+  String get label;
+  int get normal;
+
+  /// The name it is kept under. All of them start with 'level_', and are synced and backed up by that.
+  String get setting;
+}
+
+/// How strongly the phone buzzes.
+enum FeelPart implements LevelPart {
+  wheel('Wheel', 4),
+  press('Buttons', 6);
+
+  const FeelPart(this.label, this.normal);
+  @override
+  final String label;
+  @override
+  final int normal;
+  @override
+  String get setting => 'level_feel_$name';
+}
+
+enum SoundPart implements LevelPart {
   wheel('Wheel', 6),
   press('Button presses', 6),
   volume('Volume knob', 6, stereo: true),
   scroll('Scroll knob', 6, stereo: true),
   key('Stereo keys', 6, stereo: true),
-  tape('Tape deck', levels);
+  tape('Tape deck', LevelPart.levels);
 
   const SoundPart(this.label, this.normal, {this.stereo = false});
+  @override
   final String label;
+  @override
   final int normal;
 
   /// Only the stereo has it.
   final bool stereo;
-  static const levels = 10;
 
   /// How loud [level] is, from 0 to 1. Even the highest leaves the music in front.
-  static double loudness(int level) => level.clamp(0, levels) / levels / 2;
+  static double loudness(int level) => level.clamp(0, LevelPart.levels) / LevelPart.levels / 2;
+  @override
   String get setting => 'level_$name';
 }
 
@@ -67,17 +92,17 @@ abstract interface class WheelFeedback {
   /// Takes the place of the one before. [volume] is that of the music.
   void tape(TapeSound sound, double volume);
 
-  /// While a level is being set the wheel itself is silent, so that only [sample] is heard.
-  SoundPart? setting;
+  /// While a level is being set the wheel itself is silent, so that only [sample] is heard, or felt.
+  LevelPart? setting;
 
-  /// The sound of [setting] at [level].
+  /// The sound or the buzz of [setting] at [level].
   void sample(int level);
   void dispose();
 }
 
 class NoFeedback implements WheelFeedback {
   @override
-  SoundPart? setting;
+  LevelPart? setting;
   @override
   void sample(int level) {}
   @override
@@ -96,16 +121,18 @@ class NoFeedback implements WheelFeedback {
 
 /// Reads its settings through callbacks so changes apply at once.
 class DeviceFeedback implements WheelFeedback {
-  DeviceFeedback({required this.hapticsOn, required this.stereo, required this.level});
-  final bool Function() hapticsOn;
+  DeviceFeedback({required this.feel, required this.stereo, required this.level});
+
+  /// From 0 to [LevelPart.levels]. Always 0 where nothing can buzz.
+  final int Function(FeelPart part) feel;
 
   /// Whether it has knobs and heavy keys at the moment, rather than a wheel.
   final bool Function() stereo;
 
-  /// From 0 to [SoundPart.levels].
+  /// From 0 to [LevelPart.levels].
   final int Function(SoundPart part) level;
   @override
-  SoundPart? setting;
+  LevelPart? setting;
   final Stopwatch _since = Stopwatch()..start();
   int _lastTick = -1000, _lastKey = -1000, _lastSample = -1000, _lastBuzz = -1000, _take = 0;
   final Map<String, Future<_Sound>> _sounds = {};
@@ -117,9 +144,9 @@ class DeviceFeedback implements WheelFeedback {
   void tick({bool volume = false}) {
     final now = _since.elapsedMilliseconds;
     // Closer together they would run into one long buzz.
-    if (hapticsOn() && now - _lastBuzz >= 40) {
+    if (setting is! FeelPart && now - _lastBuzz >= 40) {
       _lastBuzz = now;
-      AndroidFeel.buzz('tick');
+      _buzz(FeelPart.wheel, feel(FeelPart.wheel));
     }
     // Faster than this it would be a buzz.
     if (now - _lastTick < 24) return;
@@ -130,7 +157,7 @@ class DeviceFeedback implements WheelFeedback {
 
   @override
   void press({bool back = false}) {
-    if (hapticsOn()) AndroidFeel.buzz('press');
+    _buzz(FeelPart.press, feel(FeelPart.press));
     if (_since.elapsedMilliseconds - _lastKey < 80) return;
     _sound(stereo() ? PressSound.key : (back ? PressSound.back : PressSound.press));
   }
@@ -155,8 +182,13 @@ class DeviceFeedback implements WheelFeedback {
         final now = _since.elapsedMilliseconds;
         if (now - _lastSample < 60) return;
         _lastSample = now;
+        if (part is FeelPart) return _buzz(part, level);
         _play(PressSound.values.firstWhere((s) => s.part == part), level);
     }
+  }
+
+  void _buzz(FeelPart what, int level) {
+    if (level > 0) AndroidFeel.buzz(what, level.clamp(0, LevelPart.levels) / LevelPart.levels);
   }
 
   void _sound(PressSound what) => _play(what, level(what.part));
@@ -208,7 +240,8 @@ abstract final class AndroidFeel {
   @visibleForTesting
   static const channel = MethodChannel('phonl/feel');
 
-  static void buzz(String what) => _tell('buzz', what);
+  /// [strength] is from 0 to 1.
+  static void buzz(FeelPart what, double strength) => _tell('buzz', {'what': what.name, 'strength': strength});
   static void wheel(int take, double volume) => _tell('wheel', {'take': take, 'volume': volume});
 
   static void _tell(String method, Object about) => channel.invokeMethod<void>(method, about).catchError((Object e) {

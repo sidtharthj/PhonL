@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The pocket player as a silhouette: body with a screen, a wheel ring and a centre button cut out. -->
+<!-- The logo as a silhouette: the ring of the wheel around play and pause. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
     <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
-        android:pathData="M7,2 H17 A2,2 0 0 1 19,4 V20 A2,2 0 0 1 17,22 H7 A2,2 0 0 1 5,20 V4 A2,2 0 0 1 7,2 Z
-        M7.5,4.5 V9.5 H16.5 V4.5 Z
-        M12,11.5 A4.25,4.25 0 1 0 12,20 A4.25,4.25 0 1 0 12,11.5 Z
-        M12,14 A1.75,1.75 0 1 1 12,17.5 A1.75,1.75 0 1 1 12,14 Z"/>
+        android:pathData="M12,1.5 A10.5,10.5 0 1 0 12,22.5 A10.5,10.5 0 1 0 12,1.5 Z
+        M12,3.5 A8.5,8.5 0 1 1 12,20.5 A8.5,8.5 0 1 1 12,3.5 Z
+        M6.8,7.8 L12,12 L6.8,16.2 Z
+        M13,7.8 H14.8 V16.2 H13 Z
+        M16.2,7.8 H18 V16.2 H16.2 Z"/>
 </vector>

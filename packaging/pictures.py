@@ -57,16 +57,17 @@ save(hero, DOCS / "device.png")
 
 save(shot("stereo_song").convert("RGB").resize((1536, 864), Image.LANCZOS), DOCS / "stereo_song.png")
 
-# Three pages side by side, for each part of the README.
+# Pages side by side, for each part of the README.
 for name, pages in {
     "songs": ("menu", "queue", "kept"),
     "lists": ("bring", "found", "sync"),
-    "yours": ("downloads", "sounds", "sleep"),
+    "yours": ("downloads", "sounds", "vibration", "sleep"),
 }.items():
-    row = card((1400, 680))
+    high, step = (570, 440) if len(pages) == 3 else (490, 335)
+    row = card((1400, high + 110))
     for i, page in enumerate(pages):
-        d = device(shot(page), 570)
-        put(row, d, round(700 + (i - 1) * 440 - d.width / 2), 48)
+        d = device(shot(page), high)
+        put(row, d, round(700 + (i - (len(pages) - 1) / 2) * step - d.width / 2), 48)
     save(row, DOCS / f"{name}.png")
 
 # Every label, the cassettes cut out of the black they were drawn on.

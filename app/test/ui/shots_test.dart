@@ -150,6 +150,7 @@ final Map<String, Go> screens = {
   'files': open('My files', const FilesScreen()),
   'settings': open('Settings', const SettingsScreen()),
   'sound_volume': open('Sound volume', const SoundScreen()),
+  'vibration': open('Vibration', const VibrationScreen()),
 };
 
 String sideTitle(Mixtape m) => '${m.title}, side A';
