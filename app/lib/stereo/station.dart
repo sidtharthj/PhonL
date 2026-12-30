@@ -107,6 +107,8 @@ class _StationDisplayState extends State<StationDisplay> {
     final skin = SkinScope.of(context), text = MediaQuery.textScalerOf(context), t = s.current;
     final on = s.status == PlayerStatus.playing || s.status == PlayerStatus.loading;
     final artist = readingText(skin.ink, size: 18);
+    // Scripts of two kinds in one line, as in 'Songs like' and a Japanese title, would make it higher.
+    final line = StrutStyle.fromTextStyle(artist, forceStrutHeight: true);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -128,7 +130,7 @@ class _StationDisplayState extends State<StationDisplay> {
                   ],
                   Flexible(
                     child: Text(t?.artist ?? 'Pick a song below, or go straight to a page with the long row of keys.',
-                        style: artist, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        style: artist, strutStyle: line, maxLines: 1, overflow: TextOverflow.ellipsis),
                   ),
                   if (t != null && s.sourceLabel != null) ...[
                     Padding(
@@ -137,7 +139,7 @@ class _StationDisplayState extends State<StationDisplay> {
                     ),
                     Flexible(
                       child: Text(s.sourceLabel!,
-                          style: artist.copyWith(color: skin.soft), maxLines: 1, overflow: TextOverflow.ellipsis),
+                          style: artist.copyWith(color: skin.soft), strutStyle: line, maxLines: 1, overflow: TextOverflow.ellipsis),
                     ),
                   ],
                 ]),

@@ -792,7 +792,7 @@ void main() {
       final r = Rig()..fill();
       r.music.failure = const AppFailure(FailureKind.blocked, 'No.', 403);
       stereo ? await showBig(t, r) : await show(t, r);
-      r.app.playSong(songs.first);
+      r.app.playSong(songs[2]);
       await settle(t);
       if (!stereo) unawaited(r.app.nav.push<void>('Queue', (_) => const QueueScreen()));
       await settle(t);
@@ -800,5 +800,15 @@ void main() {
       expect(find.textContaining('This is the last song'), findsNothing);
       await t.pumpWidget(const SizedBox());
     }
+  });
+
+  testWidgets('meanwhile a song of the user\'s own by the same artist is up next', (t) async {
+    final r = Rig()..fill();
+    r.music.failure = const AppFailure(FailureKind.blocked, 'No.', 403);
+    await showBig(t, r);
+    r.app.playSong(songs.first);
+    await settle(t);
+    expect([for (final s in r.player.state.value.queue) s.title], ['Last bus home', 'Sunday engine']);
+    expect(find.descendant(of: find.byType(UpNextDisplay), matching: find.text('Sunday engine')), findsOneWidget);
   });
 }
