@@ -12,6 +12,22 @@ WantedSong w(String title, [String artist = '', int seconds = 0]) =>
     WantedSong(title: title, artist: artist, duration: Duration(seconds: seconds));
 
 void main() {
+  test('who a song is by, for comparing two of them', () {
+    bool same(String title, String artist, String title2, String artist2) {
+      Track t(String title, String artist) => Track(id: 'youtube:x', title: title, artist: artist, duration: Duration.zero);
+      return performers(t(title, artist)).intersection(performers(t(title2, artist2))).isNotEmpty;
+    }
+
+    expect(same('Numb', 'Linkin Park', 'Faint', 'LinkinParkVEVO'), isTrue);
+    expect(same('Numb', 'Linkin Park', 'Linkin Park - Crawling', 'riot wav'), isTrue);
+    expect(same('Numb', 'Linkin Park', 'Numb / Encore', 'JAY-Z, Linkin Park'), isTrue);
+    expect(same('Heavy', 'Linkin Park & Kiiara', 'Gold', 'Kiiara'), isTrue);
+    expect(same('Bohemian Rhapsody', 'Queen', 'U.N.I.T.Y.', 'Queen Latifah'), isFalse);
+    expect(same('A', 'Unknown artist', 'B', 'Unknown artist'), isFalse);
+    expect(same('夜の電車', '青い窓', '別の歌', '青い窓'), isTrue);
+    expect(same('Numb', 'Linkin Park', 'Evening piano', 'Quiet Hands'), isFalse);
+  });
+
   test('the words for the search leave out what is only packaging', () {
     expect(searchWords(w('Last bus home (feat. Oona Vale) - Remastered 2011', 'Marlo Finch, Oona Vale, Dee')),
         'Marlo Finch Oona Vale Last bus home');

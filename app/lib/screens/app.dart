@@ -105,7 +105,12 @@ class App {
         );
     input = WheelInput(nav: nav, player: player, feedback: this.feedback, openSearch: openSearch, busy: () => deck.motion.value != null);
     deck = TapeDeck(this);
-    similar = SimilarQueue(player, music);
+    similar = SimilarQueue(
+      player,
+      music,
+      own: () => [...library.liked, for (final m in library.mixtapes) ...m.songs, ...library.files, ...library.recent],
+      isHere: (t) => t.isFile || downloads?.pathOf(t.id) != null,
+    );
     player.state.addListener(_onPlayer);
     downloads?.onNews = nav.say;
     youtube?.wantsPress.addListener(_onWantsPress);

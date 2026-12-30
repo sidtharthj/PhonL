@@ -204,7 +204,7 @@ class FakePlayer implements Player {
   Future<void> addToQueue(Track t) => addToEnd([t]);
   @override
   Future<void> addToEnd(List<Track> tracks) async =>
-      put(queue: [...state.value.queue, ...tracks], index: state.value.index < 0 ? 0 : null);
+      put(queue: [...state.value.queue, ...tracks], index: state.value.index < 0 ? 0 : null, ended: state.value.ended);
   @override
   Future<void> playNext(Track t) async => put(queue: [...state.value.queue]..insert(state.value.index + 1, t));
   @override
@@ -228,7 +228,7 @@ class FakePlayer implements Player {
 
   Future<void> _go({required bool around}) async {
     final s = state.value;
-    if (s.index + 1 < s.queue.length) return put(index: s.index + 1);
+    if (s.index + 1 < s.queue.length) return put(index: s.index + 1, status: s.ended ? PlayerStatus.playing : null);
     final on = onward?.call(around: around);
     if (on == null) return around ? put(index: 0) : put(status: PlayerStatus.paused, ended: true);
     await on.wait;

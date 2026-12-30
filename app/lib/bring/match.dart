@@ -40,6 +40,16 @@ WantedSong sameSong(Track t) {
   return as(right, left);
 }
 
+/// Who [t] is by, in a form in which the names of two songs can be compared: the channel, whoever the title names, and
+/// each of several artists. Stricter than [bestMatch]: 'Queen' is not 'Queen Latifah'.
+Set<String> performers(Track t) => {
+      for (final by in {t.artist, sameSong(t).artist})
+        for (final a in {..._artists(by), for (final a in _artists(by)) ...a.split(RegExp(r'\s+(?:&|and|x)\s+', caseSensitive: false))})
+          if (_loose(_words(a).join()).replaceFirst(RegExp(r'(vevo|oficial|music|chanel|topic|tv)+$'), '') case final name
+              when name.isNotEmpty && !const {'unknownartist', 'variousartists', 'various'}.contains(name))
+            name,
+    };
+
 /// Picks the likeliest of [found]. Being wrong is worse than asking, so [Match.sure] takes a fitting title, the right
 /// performer and, where both are known, a fitting length.
 Match bestMatch(WantedSong song, List<Track> found) {
