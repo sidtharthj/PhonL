@@ -26,14 +26,19 @@ There was no 2.9.1.
   take them along.
   - `MainActivity.buzz`: a phone that has a click of its own plays that one weaker (`PRIMITIVE_CLICK`, from Android 11). Others get a plain buzz
     of that strength, and those that know only on and off get a shorter one.
-- **Songs the user already has are mixed in among the similar ones** (`SimilarQueue._ownLike`, `_mix`): at most two of them in a row, then one that
-  is new. They come from the liked songs, the mixtapes, the user's files and Recent, and go with the song when they are by the same artist, or by
-  one that YouTube plays along with it (`performers` in `lib/bring/match.dart`). Others are left out, even if nothing else is there.
-- **When YouTube turns the search for similar songs away**, songs of the user's own by the same artist go on meanwhile, without a connection those
-  on the device, and the queue says why no new ones come (`SimilarQueue.trouble`), on the stereo and on the Queue page. Google does that with a 403
-  and a page about automated queries; seen on 30 Dec 2026 behind Cloudflare WARP, for a few requests of many. PhonL asks again after 30 seconds,
-  then after 1, 2 and 5 minutes; before it was always 5. It does so after the last song is over as well, which it did not: a song shorter than the
-  wait was the end of the music.
+- **The search for similar songs does not give up as long as the song plays** (`SimilarQueue`). When YouTube turns it away it is tried again after
+  30 seconds, then after 1, 2 and 5 minutes, before it was always 5, and once more 15 seconds before the last song ends, whatever the wait
+  (`_lastCall`). Meanwhile the players say that they are looking. Google turns requests away with a 403 and a page about automated queries; seen on
+  30 Dec 2026 behind Cloudflare WARP, for a few requests of many.
+- **Only when that last call fails do songs follow that the user has already** (`_fallBack`, `_ownLike`), two at a time, and YouTube is asked
+  further. They come from the liked songs, the mixtapes, the user's files and Recent, and go with the song when they are by the same artist, or by one
+  that YouTube played along with it before (`performers` in `lib/bring/match.dart`); without a connection only those on the device. If none fits, the
+  players say why nothing follows and point to the search (`SimilarQueue.trouble`). It is still tried a few times after the last song is over, which
+  it was not: a song shorter than the wait was the end of the music.
+- **Covers fill their place on the pocket player.** YouTube sends every cover as 4 to 3 and puts black bars above and below a video or an album, which
+  left a gap beside it. `coverShape` tells the two apart by the plain color beside an album's cover, `ArtStore` leaves the bars out, and a video's
+  cover is shown wide (`DitheredArt.wide`). Where a square cover leaves room beside it, the number and where the song is from are laid out wide.
+- **A line with Japanese in it is no higher than others** on the stereo; "Songs like" and such a title overflowed by a pixel.
 - **A new logo:** the click wheel in Tuxedo's colors on a black square with round corners. `make_icon.py` now writes every size straight to where
   Windows, the Mac and Android look for it, also for the tray (`assets/tray.png`) and the menu bar (`assets/tray_mac.png`).
 

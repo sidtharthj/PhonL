@@ -50,6 +50,11 @@ final Map<String, Go> screens = {
     await settle(t);
     r.app.input.select();
   },
+  for (final cover in ['video', 'film', 'album'])
+    'now_$cover': (t, r) async {
+      r.player.put(queue: [song(77, '夜の電車', 'The Quiet Ferry', 227, art: 'cover:$cover.jpg')], index: 0, status: PlayerStatus.playing, label: 'Songs like 夜の電車');
+      r.app.openNowPlaying();
+    },
   'now_drawn': (t, r) async {
     playing(r, index: 2);
     r.app.openNowPlaying();
@@ -171,13 +176,14 @@ void main() {
   }
 
   for (final (name, size, dpr) in const [
+    ('300x469', Size(300, 469), 2.0),
     ('360x640', Size(360, 640), 2.0),
     ('412x915', Size(412, 915), 2.0),
     ('915x412', Size(915, 412), 2.0),
     ('1280x800', Size(1280, 800), 1.0),
     ('1600x1000', Size(1600, 1000), 1.0),
   ]) {
-    for (final s in const ['home', 'now', 'now_tape', 'tape', 'tape_playing', 'tape_songs', 'tape_empty', 'tape_pick', 'mixtapes']) {
+    for (final s in const ['home', 'now', 'now_video', 'now_album', 'now_tape', 'tape', 'tape_playing', 'tape_songs', 'tape_empty', 'tape_pick', 'mixtapes']) {
       testWidgets('picture of $s at $name', (t) async {
         final r = Rig()..fill();
         await show(t, r, size: size, dpr: dpr);

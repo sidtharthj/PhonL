@@ -111,6 +111,9 @@ class App {
       own: () => [...library.liked, for (final m in library.mixtapes) ...m.songs, ...library.files, ...library.recent],
       isHere: (t) => t.isFile || downloads?.pathOf(t.id) != null,
     );
+    similar.trouble.addListener(() {
+      if (similar.trouble.value != null) nav.say('No more songs like this. Try one from the search.');
+    });
     player.state.addListener(_onPlayer);
     downloads?.onNews = nav.say;
     youtube?.wantsPress.addListener(_onWantsPress);

@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import '../core/contracts.dart';
 import '../core/models.dart';
 import '../device/device_nav.dart';
+import '../device/dither.dart';
 import '../device/dithered_art.dart';
 import '../device/marquee.dart';
 import '../device/pixel.dart';
@@ -331,14 +332,12 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
           ),
         );
       } else {
-        final want = math.min(box.maxHeight, box.maxWidth - 40);
-        height = artGrid(want, DotScale.of(context)).size;
-        main = Expanded(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            DitheredArt(track: t, size: want, store: app.art, pixels: app.library.setting('pixelArt', true)),
-            if (box.maxWidth - height > 96)
-              Expanded(child: Padding(padding: const EdgeInsets.only(left: 14, right: 8), child: _counter(skin, s))),
-          ]),
+        final free = Size(box.maxWidth - 40, box.maxHeight);
+        return _Wide(
+          track: t,
+          store: app.art,
+          square: (context) => _square(skin, s, t, box, volume),
+          wide: (context) => _wide(skin, s, t, free, volume),
         );
       }
       return Align(
@@ -348,11 +347,91 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     });
   }
 
+  Widget _square(Skin skin, PlayerSnapshot s, Track t, BoxConstraints box, Widget volume) {
+    final want = math.min(box.maxHeight, box.maxWidth - 40);
+    final height = artGrid(want, DotScale.of(context)).size;
+    final main = Expanded(
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        DitheredArt(track: t, size: want, store: app.art, pixels: app.library.setting('pixelArt', true)),
+        if (box.maxWidth - height > 96)
+          Expanded(child: Padding(padding: const EdgeInsets.only(left: 14, right: 8), child: _counter(skin, s))),
+      ]),
+    );
+    return Align(
+      alignment: Alignment.topLeft,
+      child: SizedBox(height: math.min(height, box.maxHeight), child: Row(children: [main, volume])),
+    );
+  }
+
+  /// The cover of a video, as wide as there is room. The number stands beside it, or below where the page is high.
+  Widget _wide(Skin skin, PlayerSnapshot s, Track t, Size free, Widget volume) {
+    const beside = 78.0, line = 58.0;
+    final below = free.height - line >= free.width * 0.5;
+    final width = below ? free.width : math.max(free.width - beside, free.width / 2);
+    // A little of the sides is given up for a higher one where there is room.
+    final high = math.min(width * (below ? 0.8 : 0.73), free.height - (below ? line : 0));
+    final frame = wideGrid(Size(width, high), DotScale.of(context)).size;
+    final art = DitheredArt.wide(track: t, frame: frame, store: app.art, pixels: app.library.setting('pixelArt', true));
+    return Align(
+      alignment: Alignment.topLeft,
+      child: SizedBox(
+        height: math.min(free.height, frame.height + (below ? line : 0)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (below)
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                art,
+                const SizedBox(height: 10),
+                Expanded(child: _place(skin, s)),
+              ]),
+            )
+          else ...[
+            art,
+            Expanded(child: Padding(padding: const EdgeInsets.only(left: 14, right: 8), child: _counter(skin, s))),
+          ],
+          volume,
+        ]),
+      ),
+    );
+  }
+
+  /// The place in the queue in one row, below a cover.
+  Widget _place(Skin skin, PlayerSnapshot s) => Row(children: [
+        FittedBox(fit: BoxFit.scaleDown, child: _number(skin, s)),
+        const SizedBox(width: 16),
+        Expanded(child: _from(skin, s, (24 / MediaQuery.textScalerOf(context).scale(10)).floor().clamp(1, 2))),
+        const SizedBox(width: 12),
+      ]);
+
+  Widget _number(Skin skin, PlayerSnapshot s) => Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Text('${s.index + 1}'.padLeft(2, '0'),
+            textScaler: TextScaler.noScaling, style: pixelText(skin.ink, 46, weight: 600, height: 0.95)),
+        const SizedBox(width: 8),
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            if (s.shuffle) Semantics(label: 'Shuffle on', child: PixelIcon(Glyph.shuffle, color: skin.ink)),
+            if (s.shuffle && s.loop != LoopMode.off) const SizedBox(width: 8),
+            if (s.loop != LoopMode.off)
+              Semantics(label: s.loop == LoopMode.one ? 'Repeating this song' : 'Repeating all', child: PixelIcon(Glyph.loop, color: skin.ink)),
+            if (s.loop == LoopMode.one) Text(' 1', style: pixelText(skin.ink, 18, height: 1)),
+          ]),
+          Text('of ${s.queue.length}', style: pixelText(skin.ink, 18)),
+        ]),
+      ]);
+
+  Widget _from(Skin skin, PlayerSnapshot s, int lines) {
+    final style = readingText(skin.soft, size: 14.5, height: 1.2);
+    return Text(s.sourceLabel ?? '',
+        style: style, strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true), maxLines: lines, overflow: TextOverflow.ellipsis);
+  }
+
   /// The place in the queue, set large like a disc player's track number.
   Widget _counter(Skin skin, PlayerSnapshot s) => LayoutBuilder(builder: (context, box) {
         final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
         // Left out from the bottom up when the screen is short.
         final icons = box.maxHeight >= 74 + 22 * scale, from = box.maxHeight >= 100 + 80 * scale;
+        // There it goes beside the number and not below it.
+        if (!from && box.maxWidth >= 110 * scale) return _wideCounter(skin, s, box, scale);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -390,6 +469,17 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         );
       });
 
+  Widget _wideCounter(Skin skin, PlayerSnapshot s, BoxConstraints box, double scale) {
+    final lines = ((box.maxHeight - 50) / (14.5 * 1.2 * scale)).floor();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.topLeft, child: _number(skin, s))),
+      if (lines > 0 && s.sourceLabel != null) ...[
+        const SizedBox(height: 6),
+        _from(skin, s, math.min(lines, 4)),
+      ],
+    ]);
+  }
+
   Widget _titles(Skin skin, PlayerSnapshot s, Track t, {bool short = false}) {
     final liked = app.library.isLiked(t.id), on = app.deck.loaded;
     return LayoutBuilder(builder: (context, box) => Row(children: [
@@ -418,7 +508,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   }
 
   Widget _progress(Skin skin, PlayerSnapshot s, Track t, {bool short = false}) => ListenableBuilder(
-        listenable: Listenable.merge([app.player.position, app.player.duration, _target]),
+        listenable: Listenable.merge([app.player.position, app.player.duration, app.similar.asking, _target]),
         builder: (context, _) {
           final len = _length, at = _target.value ?? app.player.position.value;
           final v = len > Duration.zero ? at.inMilliseconds / len.inMilliseconds : 0.0;
@@ -447,7 +537,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                   color: skin.ink,
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
                   child: Text('Seek', style: pixelText(skin.bg, 18)),
-                ),
+                )
+              else if (app.similar.asking.value && s.index + 1 >= s.queue.length)
+                Text('Finding songs', style: style, maxLines: 1),
               Expanded(
                 child: Text(len > Duration.zero ? '-${clock(len - at)}' : '', style: style, maxLines: 1, textAlign: TextAlign.right),
               ),
@@ -630,4 +722,39 @@ class _SleepScreenState extends State<SleepScreen> {
       ]),
     );
   }
+}
+
+/// Builds for a wide cover once it is known to be one. Until then, and for every other, for a square one.
+class _Wide extends StatefulWidget {
+  const _Wide({required this.track, required this.store, required this.square, required this.wide});
+  final Track track;
+  final ArtStore store;
+  final WidgetBuilder square, wide;
+  @override
+  State<_Wide> createState() => _WideState();
+}
+
+class _WideState extends State<_Wide> {
+  bool _on = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_look());
+  }
+
+  @override
+  void didUpdateWidget(_Wide old) {
+    super.didUpdateWidget(old);
+    if (old.track.artUrl != widget.track.artUrl) unawaited(_look());
+  }
+
+  /// The one before stays until the answer is there, as the next is mostly of the same kind.
+  Future<void> _look() async {
+    final t = widget.track, on = await widget.store.kind(t) == CoverKind.wide;
+    if (mounted && t.artUrl == widget.track.artUrl && on != _on) setState(() => _on = on);
+  }
+
+  @override
+  Widget build(BuildContext context) => _on && widget.track.artUrl != null ? widget.wide(context) : widget.square(context);
 }

@@ -1,5 +1,5 @@
-/// A queue that begins with one song and goes on with others like it, for as long as somebody listens. Those the user has
-/// already are among them, but never more than two before the next one that is new.
+/// A queue that begins with one song and goes on with others like it, for as long as somebody listens. They are new ones
+/// from YouTube. Only when it gives none until the last song is nearly over do songs follow that the user has already.
 library;
 
 import 'dart:async';
@@ -16,6 +16,7 @@ class SimilarQueue {
         _isHere = isHere ?? ((t) => t.isFile),
         _now = now ?? DateTime.now {
     _player.state.addListener(_onPlayer);
+    _player.position.addListener(_onPosition);
   }
 
   final Player _player;
@@ -35,26 +36,32 @@ class SimilarQueue {
   /// More are fetched once only this many are left to come.
   static const _few = 2;
 
-  /// So many of the user's own may follow each other.
-  static const _ownInARow = 2;
+  /// So many of the user's own are added at a time. Meanwhile YouTube is asked again.
+  static const _ownAtOnce = 2;
+
+  /// So long before the end of the last song YouTube is asked once more, whatever the wait.
+  static const _lastCall = Duration(seconds: 15);
 
   /// How long YouTube is left alone after turning a request away, longer each time in a row. Most often it answers the
   /// next one, but asking on and on would only make it refuse more.
   static const _rests = [Duration(seconds: 30), Duration(minutes: 1), Duration(minutes: 2), Duration(minutes: 5)];
-  int _refusals = 0;
 
-  /// The songs of the user's own that were put into queues.
-  final _mine = <String>{};
+  /// Tries in a row that brought nothing.
+  int _fails = 0;
+
   final _by = <String, Set<String>>{};
 
-  /// A queue that nothing of the user's own goes with, at this length.
-  (String, int)? _dry;
+  /// What YouTube gave last, and for which queue.
+  (String, List<Track>)? _found;
 
-  /// Whether YouTube is being asked for more right now.
+  /// The queue, and its length, that had its last call.
+  (String, int)? _called;
+
+  /// Whether more are being looked for, the waits between two tries included.
   final ValueNotifier<bool> asking = ValueNotifier(false);
 
-  /// Why no more songs came, in words for the user, until they are asked for again. Without it a queue that YouTube gave
-  /// nothing for would look as if it was meant to be this short.
+  /// Why nothing follows, in words for the user, once everything was tried. Without it a queue that YouTube gave nothing
+  /// for would look as if it was meant to be this short.
   final ValueNotifier<String?> trouble = ValueNotifier(null);
 
   /// The queue that is asked for.
@@ -66,140 +73,153 @@ class SimilarQueue {
   Timer? _retry;
   bool _disposed = false;
 
-  /// [trouble], when it is about what plays in [s].
-  String? troubleOf(PlayerSnapshot s) => isLabel(s.sourceLabel) && s.loop == LoopMode.off ? trouble.value : null;
+  Future<void> play(Track t) {
+    _called = null;
+    trouble.value = null;
+    return _player.playAll([t], label: t.isYouTube ? '$_name${t.title}' : null);
+  }
 
-  Future<void> play(Track t) => _player.playAll([t], label: t.isYouTube ? '$_name${t.title}' : null);
+  static int _left(PlayerSnapshot s) => s.queue.length - 1 - s.index;
 
   void _onPlayer() {
     final s = _player.state.value, label = s.sourceLabel;
-    if (!isLabel(label) || label == _for) return;
-    // After the last song it is tried a few more times, but not for as long as the app is open.
-    final going = s.status == PlayerStatus.playing || s.status == PlayerStatus.loading || s.ended && _refusals < _rests.length;
-    if (!going) return;
-    if (s.queue.length - 1 - s.index > _few) return;
     // On repeat it goes round with the songs it has, once it has any.
-    if (s.loop != LoopMode.off && s.queue.length > 1) return;
+    if (!isLabel(label) || _left(s) > _few || s.loop != LoopMode.off && s.queue.length > 1) return _rest();
+    if (label == _for) return;
+    // After the last song it is tried a few more times, but not for as long as the app is open.
+    final going = s.status == PlayerStatus.playing || s.status == PlayerStatus.loading || s.ended && _fails < _rests.length;
+    if (!going) return;
+    // Another queue has nothing to do with what went wrong for the one before.
+    if (_called != null && _called != (label, s.queue.length)) trouble.value = null;
     if (_again case final again? when _now().isBefore(again) && (_failed == null || _failed == label)) {
-      if (trouble.value != null) unawaited(_fill(label!));
+      if (trouble.value == null) asking.value = true;
+      if (s.ended) _callLast(s);
       return;
     }
+    _askFor(s);
+  }
+
+  void _onPosition() {
+    final s = _player.state.value;
+    if (_for == null && isLabel(s.sourceLabel) && s.loop == LoopMode.off && _nearEnd(s)) _callLast(s);
+  }
+
+  /// Whether the queue is over, or will be in a moment.
+  bool _nearEnd(PlayerSnapshot s) {
+    if (_left(s) > 0) return false;
+    if (s.ended) return true;
+    final length = _player.duration.value;
+    return s.status == PlayerStatus.playing && length > Duration.zero && length - _player.position.value <= _lastCall;
+  }
+
+  void _callLast(PlayerSnapshot s) {
+    if (_called != (s.sourceLabel!, s.queue.length)) _askFor(s);
+  }
+
+  void _rest() {
+    asking.value = false;
+    trouble.value = null;
+  }
+
+  void _askFor(PlayerSnapshot s) {
     final seed = s.queue.where((t) => t.isYouTube).lastOrNull;
-    if (seed != null) unawaited(_ask(label!, seed));
+    if (seed != null) unawaited(_ask(s.sourceLabel!, seed));
   }
 
   Future<void> _ask(String label, Track seed) async {
     _for = label;
-    _dry = null;
-    trouble.value = null;
-    asking.value = true;
+    // After everything was tried the reason stays until there are songs.
+    if (trouble.value == null) asking.value = true;
     try {
       final found = await _music.related(seed);
-      _refusals = 0;
       if (_disposed || _for != label) return;
       final s = _player.state.value;
       // Something else plays by now.
       if (s.sourceLabel != label) return;
-      final own = _ownLike(seed, found, s.queue), fresh = <Track>[];
+      final fresh = <Track>[];
       for (final t in found) {
-        if (![...s.queue, ...own, ...fresh].any((o) => sameSong(o, t))) fresh.add(t);
+        if (![...s.queue, ...fresh].any((o) => sameSong(o, t))) fresh.add(t);
       }
-      fresh.isEmpty ? _wait(label, const Duration(minutes: 1)) : _again = null;
-      await _add(_mix(own, fresh, s.queue));
+      if (fresh.isEmpty) {
+        _fails++;
+        _wait(label, const Duration(minutes: 1));
+        return await _fallBack(label, 'No songs like this one were found.');
+      }
+      _fails = 0;
+      _again = null;
+      _found = (label, found);
+      _rest();
+      await _add(fresh);
     } catch (e) {
       debugPrint('Similar songs: $e');
       if (_disposed || _for != label) return;
       final refused = e is AppFailure &&
           const {FailureKind.rateLimited, FailureKind.blocked, FailureKind.needsVerification}.contains(e.kind);
       // Whichever song plays: a refusal is about all of them.
-      refused ? _wait(null, _rests[_refusals.clamp(0, _rests.length - 1)]) : _wait(label, const Duration(seconds: 30));
-      if (refused) _refusals++;
-      _offline = !refused;
-      trouble.value = refused
-          ? 'YouTube is turning requests from your connection away for now. New songs are looked for again by themselves.'
-          : 'New songs could not be fetched. They are looked for again in a moment.';
-      await _fill(label);
+      refused ? _wait(null, _rests[_fails.clamp(0, _rests.length - 1)]) : _wait(label, const Duration(seconds: 30));
+      _fails++;
+      await _fallBack(
+        label,
+        refused
+            ? 'YouTube is turning requests from your connection away for now, so no similar songs could be added.'
+            : 'Similar songs could not be fetched.',
+        offline: !refused,
+      );
     } finally {
-      if (!_disposed && _for == label) {
-        _for = null;
-        asking.value = false;
-      }
+      if (!_disposed && _for == label) _for = null;
     }
   }
 
-  bool _offline = false;
-
-  /// While YouTube gives nothing, so many of the user's own that the music goes on.
-  Future<void> _fill(String label) async {
-    final s = _player.state.value, left = s.queue.length - 1 - s.index;
-    if (s.sourceLabel != label || left >= _ownInARow || _dry == (label, s.queue.length)) return;
-    final seed = s.queue.lastOrNull;
-    if (seed == null) return;
+  /// YouTube gave nothing. As long as the last song goes on there is time for another try. After that the user's own songs
+  /// follow, without a connection those on the device, and if none goes with it the user is told [why].
+  Future<void> _fallBack(String label, String why, {bool offline = false}) async {
+    final s = _player.state.value;
+    if (s.sourceLabel != label || !_nearEnd(s)) return;
+    _called = (label, s.queue.length);
     final own = [
-      for (final t in _ownLike(seed, const [], s.queue))
-        if (!_offline || _isHere(t)) t,
-    ].take(_ownInARow - left).toList();
+      for (final t in _ownLike(s.queue.last, s.queue, _found?.$1 == label ? _found!.$2 : const []))
+        if (!offline || _isHere(t)) t,
+    ];
     if (own.isEmpty) {
-      _dry = (label, s.queue.length);
+      asking.value = false;
+      trouble.value = '$why You can still try a song from the search.';
       return;
     }
-    _mine.addAll(own.map((t) => t.id));
-    await _add(own);
+    trouble.value = null;
+    asking.value = true;
+    await _add(own.take(_ownAtOnce).toList());
   }
 
   Future<void> _add(List<Track> songs) async {
-    if (songs.isEmpty) return;
     // The last song may have been over before these came.
     final ended = _player.state.value.ended;
     await _player.addToEnd(songs);
     if (ended) await _player.next();
   }
 
-  /// The user's own songs that go with [seed]: by the same artist, or by one that YouTube plays along with it, the
-  /// closest first. None of them is in [queue].
-  List<Track> _ownLike(Track seed, List<Track> found, List<Track> queue) {
+  /// The user's own songs that go with [seed]: by the same artist, or by one that YouTube played along with it before, as
+  /// in [found], the closest first. None of them is in [queue].
+  List<Track> _ownLike(Track seed, List<Track> queue, List<Track> found) {
     Set<String> by(Track t) => _by[t.id] ??= performers(t);
-    final place = <String, int>{}, ids = <String, int>{};
+    final place = <String, int>{for (final name in by(seed)) name: 0};
     for (final (i, t) in found.indexed) {
-      ids[t.id] = i + 1;
-      for (final name in performers(t)) {
+      for (final name in by(t)) {
         place.putIfAbsent(name, () => i + 1);
       }
-    }
-    for (final name in by(seed)) {
-      place[name] = 0;
     }
     final like = <String, (Track, int)>{};
     for (final t in _own()) {
       if (!t.isKnown || like.containsKey(t.id)) continue;
-      final at = [?ids[t.id], for (final name in by(t)) ?place[name]];
+      final at = [for (final name in by(t)) ?place[name]];
       if (at.isNotEmpty) like[t.id] = (t, at.reduce((a, b) => a < b ? a : b));
     }
     final sorted = [for (final (i, e) in like.values.indexed) (e.$1, e.$2, i)]
       ..sort((a, b) => a.$2 != b.$2 ? a.$2 - b.$2 : a.$3 - b.$3);
     final chosen = <Track>[];
     for (final (t, _, _) in sorted) {
-      if (chosen.length == 30) break;
       if (![...queue, ...chosen].any((o) => sameSong(o, t))) chosen.add(t);
     }
     return chosen;
-  }
-
-  List<Track> _mix(List<Track> own, List<Track> fresh, List<Track> queue) {
-    var row = queue.reversed.takeWhile((t) => _mine.contains(t.id)).length, o = 0, f = 0;
-    final all = <Track>[];
-    while (true) {
-      if (row < _ownInARow && o < own.length) {
-        _mine.add(own[o].id);
-        all.add(own[o++]);
-        row++;
-      } else if (f < fresh.length) {
-        all.add(fresh[f++]);
-        row = 0;
-      } else {
-        return all;
-      }
-    }
   }
 
   void _wait(String? label, Duration time) {
@@ -214,6 +234,7 @@ class SimilarQueue {
     _disposed = true;
     _retry?.cancel();
     _player.state.removeListener(_onPlayer);
+    _player.position.removeListener(_onPosition);
     asking.dispose();
     trouble.dispose();
   }

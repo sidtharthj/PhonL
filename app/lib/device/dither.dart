@@ -6,8 +6,9 @@ import 'dart:typed_data';
 
 const _bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
-/// [luma] is n*n values, 0..255. Returns n*n tone numbers, 0 darkest to 3 lightest.
+/// [luma] is rows of [n] values, 0..255. Returns as many tone numbers, 0 darkest to 3 lightest.
 Uint8List ditherLuma(Uint8List luma, int n) {
+  final rows = luma.length ~/ n;
   // Stretch contrast so dull covers still use all four tones.
   final hist = Uint32List(256);
   for (final v in luma) {
@@ -25,8 +26,8 @@ Uint8List ditherLuma(Uint8List luma, int n) {
   final lo = percentile(0.02), hi = percentile(0.98);
   // Nearly flat pictures are left alone; stretching them would only amplify noise.
   final flat = hi - lo < 24;
-  final out = Uint8List(n * n);
-  for (var y = 0; y < n; y++) {
+  final out = Uint8List(n * rows);
+  for (var y = 0; y < rows; y++) {
     for (var x = 0; x < n; x++) {
       final v = luma[y * n + x];
       final t = (flat ? v / 255 : (v - lo) / (hi - lo)).clamp(0.0, 1.0);
@@ -39,18 +40,74 @@ Uint8List ditherLuma(Uint8List luma, int n) {
   return out;
 }
 
-/// Centre-crops [w] x [h] RGBA to n*n and dithers it.
-Uint8List ditherRgba((Uint8List rgba, int w, int h, int n) a) {
-  final (rgba, w, h, n) = a;
-  final ox = (w - n) ~/ 2, oy = (h - n) ~/ 2;
-  final luma = Uint8List(n * n);
-  for (var y = 0; y < n; y++) {
+/// Centre-crops [w] x [h] RGBA to n*rows and dithers it.
+Uint8List ditherRgba((Uint8List rgba, int w, int h, int n, int rows) a) {
+  final (rgba, w, h, n, rows) = a;
+  final ox = (w - n) ~/ 2, oy = (h - rows) ~/ 2;
+  final luma = Uint8List(n * rows);
+  for (var y = 0; y < rows; y++) {
     for (var x = 0; x < n; x++) {
       final i = ((y + oy).clamp(0, h - 1) * w + (x + ox).clamp(0, w - 1)) * 4;
       luma[y * n + x] = (rgba[i] * 0.299 + rgba[i + 1] * 0.587 + rgba[i + 2] * 0.114).round();
     }
   }
   return ditherLuma(luma, n);
+}
+
+/// How a picture fills its frame. YouTube puts everything that is not 4 to 3 between black bars, above and below.
+enum CoverKind {
+  /// To the edges.
+  plain,
+
+  /// Between the bars is a square one with plain color to its left and right: the cover of an album.
+  album,
+
+  /// Between the bars is one of 16 to 9, from a video.
+  wide,
+}
+
+/// The kind, and how much of the height the picture takes without its bars. A film in a video has bars of its own.
+({CoverKind kind, double inner}) coverShape((Uint8List rgba, int w, int h) a) {
+  final (rgba, w, h) = a;
+  const plain = (kind: CoverKind.plain, inner: 1.0);
+  if ((w * 3 - h * 4).abs() > h ~/ 4) return plain;
+  double at(int x, int y) {
+    final i = (y * w + x) * 4;
+    return rgba[i] * 0.299 + rgba[i + 1] * 0.587 + rgba[i + 2] * 0.114;
+  }
+
+  // The bars are an eighth of the height each. Their edge is left out, as shrinking blurs it.
+  final bar = h ~/ 8 - 1;
+  bool dark(int y) {
+    for (var x = 0; x < w; x++) {
+      if (at(x, y) > 24 || at(x, h - 1 - y) > 24) return false;
+    }
+    return true;
+  }
+
+  if (bar < 1) return plain;
+  for (var y = 0; y < bar; y++) {
+    if (!dark(y)) return plain;
+  }
+  // The square is three quarters of the height, so this much is left on each side of it, less its blurred edge.
+  final side = (w - h * 3 ~/ 4) ~/ 2 - 2, top = h ~/ 8 + 2;
+  double busy(int from, int to) {
+    var sum = 0.0, count = 0;
+    for (var y = top; y < h - top; y++) {
+      for (var x = from; x < to; x++, count++) {
+        sum += (at(x, y) - at(x, y + 1)).abs();
+      }
+    }
+    return count == 0 ? 0 : sum / count;
+  }
+
+  if (busy(1, side) < 0.5 && busy(w - side, w - 1) < 0.5) return (kind: CoverKind.album, inner: 0.75);
+  // No film is wider than this; more is a dark scene.
+  var more = h ~/ 8;
+  while (more < h * 0.24 && dark(more)) {
+    more++;
+  }
+  return (kind: CoverKind.wide, inner: more <= h ~/ 8 + 1 || more >= h * 0.24 ? 0.75 : 1 - 2 * (more + 1) / h);
 }
 
 /// A cover drawn from a number, for songs that have none. The same song always gets the same picture.

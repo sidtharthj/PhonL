@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -24,7 +25,8 @@ class ArtStore {
   /// The file of a cover that lies on this device, by its address.
   final String? Function(String url)? kept;
   final _bytes = <String, Future<Uint8List>>{};
-  final _tones = <(String, int), Future<Uint8List>>{};
+  final _tones = <(String, int, int), Future<Uint8List>>{};
+  final _shapes = <String, Future<({CoverKind kind, double inner})>>{};
 
   static const _maxSize = 4 * 1024 * 1024;
 
@@ -92,33 +94,70 @@ class ArtStore {
     return bytes;
   }
 
-  /// Tone map, [n] dots square. Falls back to a drawn cover when there is no usable picture.
-  Future<Uint8List> tones(Track t, int n) async {
+  Future<CoverKind> kind(Track t) async {
+    final url = t.artUrl;
+    if (url == null) return CoverKind.plain;
+    try {
+      return (await _shape(url)).kind;
+    } catch (_) {
+      return CoverKind.plain;
+    }
+  }
+
+  Future<({CoverKind kind, double inner})> _shape(String url) => _cached(_shapes, url, 200, () async {
+        final image = await _decode(await original(url), height: 48);
+        try {
+          return coverShape(((await image.toByteData(format: ui.ImageByteFormat.rawRgba))!.buffer.asUint8List(), image.width, image.height));
+        } finally {
+          image.dispose();
+        }
+      });
+
+  /// Tone map, [n] dots wide and [rows] high, or square. Falls back to a drawn cover, always square, when there is no
+  /// usable picture. The bars are left out in one that is not square, and around the cover of an album.
+  Future<Uint8List> tones(Track t, int n, [int? rows]) async {
     final url = t.artUrl;
     if (url != null) {
       try {
-        return await _cached(_tones, (url, n), 40, () async => _dither(await original(url), n));
+        return await _cached(_tones, (url, n, rows ?? n), 40, () async {
+          final shape = await _shape(url), whole = (rows ?? n) == n && shape.kind != CoverKind.album;
+          return _dither(await original(url), n, rows ?? n, whole ? 1 : shape.inner);
+        });
       } catch (_) {
         // Drawn cover below.
       }
     }
-    return _cached(_tones, (t.id, n), 40, () => compute(drawnCover, (stableSeed(t.id), n)));
+    return _cached(_tones, (t.id, n, n), 40, () => compute(drawnCover, (stableSeed(t.id), n)));
   }
 
-  static Future<Uint8List> _dither(Uint8List bytes, int n) async {
+  static Future<ui.Image> _decode(Uint8List bytes, {int? width, int? height}) async {
     final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
     final info = await ui.ImageDescriptor.encoded(buffer);
-    final wide = info.width >= info.height;
-    final codec = await info.instantiateCodec(targetWidth: wide ? null : n, targetHeight: wide ? n : null);
-    final image = (await codec.getNextFrame()).image;
+    final codec = await info.instantiateCodec(targetWidth: width, targetHeight: height);
     try {
-      final rgba = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!.buffer.asUint8List();
-      return await compute(ditherRgba, (rgba, image.width, image.height, n));
+      return (await codec.getNextFrame()).image;
     } finally {
-      image.dispose();
       codec.dispose();
       info.dispose();
       buffer.dispose();
+    }
+  }
+
+  /// The picture is the middle of it, [inner] of the height.
+  static Future<Uint8List> _dither(Uint8List bytes, int n, int rows, double inner) async {
+    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+    final info = await ui.ImageDescriptor.encoded(buffer);
+    final w = info.width, h = info.height;
+    info.dispose();
+    buffer.dispose();
+    // As small as it can be and still fill the frame.
+    final scale = math.max(n / w, rows / (h * inner));
+    final image = await _decode(bytes, height: math.max(1, (h * scale).ceil()));
+    try {
+      final rgba = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!.buffer.asUint8List();
+      return await compute(ditherRgba, (rgba, image.width, image.height, n, rows));
+    } finally {
+      image.dispose();
     }
   }
 }
@@ -148,10 +187,21 @@ class DotScale extends InheritedWidget {
   return best;
 }
 
+/// The same for a frame that is not square. The counts go in steps, so that not every size on the way needs a new picture.
+({int cells, int rows, Size size}) wideGrid(Size size, double scale) {
+  final k = math.max(1, (size.width * scale / 128).round());
+  final cells = math.max(4, (size.width * scale / k) ~/ 4 * 4), rows = math.max(4, (size.height * scale / k) ~/ 4 * 4);
+  return (cells: cells, rows: rows, size: Size(cells * k / scale, rows * k / scale));
+}
+
 class DitheredArt extends StatefulWidget {
-  const DitheredArt({super.key, required this.track, required this.size, required this.store, this.pixels = true});
+  const DitheredArt({super.key, required this.track, required this.size, required this.store, this.pixels = true}) : frame = null;
+
+  /// For a [CoverKind.wide] one.
+  const DitheredArt.wide({super.key, required this.track, required Size this.frame, required this.store, this.pixels = true}) : size = 0;
   final Track track;
   final double size;
+  final Size? frame;
   final ArtStore store;
 
   /// False shows the original cover all the time.
@@ -164,34 +214,51 @@ class _DitheredArtState extends State<DitheredArt> {
   ui.Image? _image;
   Uint8List? _original;
   Object? _want;
+  String? _song;
   bool _pressed = false;
+
+  /// Whether the original has bars that would show.
+  bool _bars = false;
+
+  ({int cells, int rows, Size size}) _grid() {
+    final scale = DotScale.of(context);
+    if (widget.frame case final frame?) return wideGrid(frame, scale);
+    final g = artGrid(widget.size, scale);
+    return (cells: g.cells, rows: g.cells, size: Size.square(g.size));
+  }
 
   void _load() {
     final skin = SkinScope.of(context);
-    final n = artGrid(widget.size, DotScale.of(context)).cells;
-    final want = (widget.track.id, widget.track.artUrl, n, skin.name);
+    final (cells: n, :rows, size: _) = _grid();
+    final want = (widget.track.id, widget.track.artUrl, n, rows, skin.name);
     if (want == _want) return;
-    final sameSong = _want is (String, String?, int, String) && (_want! as (String, String?, int, String)).$1 == want.$1;
+    final sameSong = _song == widget.track.id;
+    _song = widget.track.id;
     _want = want;
     if (!sameSong) {
       _original = null;
+      _bars = false;
       _image?.dispose();
       _image = null;
       if (widget.track.artUrl case final url?) {
         widget.store.original(url).then((b) {
           if (mounted && _want == want) setState(() => _original = b);
         }, onError: (_) {});
+        final track = widget.track;
+        widget.store.kind(track).then((k) {
+          if (mounted && widget.track.id == track.id) setState(() => _bars = k == CoverKind.album);
+        });
       }
     }
-    unawaited(_paintTones(want, n, skin));
+    unawaited(_paintTones(want, n, rows, skin));
   }
 
-  Future<void> _paintTones(Object want, int n, Skin skin) async {
-    final map = await widget.store.tones(widget.track, n);
+  Future<void> _paintTones(Object want, int n, int rows, Skin skin) async {
+    final map = await widget.store.tones(widget.track, n, rows);
     if (!mounted || _want != want) return;
     // Tone 0 is the darkest, whichever way round the skin is.
     final byLight = [...skin.tones]..sort((a, b) => a.computeLuminance().compareTo(b.computeLuminance()));
-    final rgba = Uint8List(n * n * 4);
+    final rgba = Uint8List(map.length * 4);
     for (var i = 0; i < map.length; i++) {
       final c = byLight[map[i]].toARGB32();
       rgba[i * 4] = c >> 16 & 255;
@@ -200,7 +267,7 @@ class _DitheredArtState extends State<DitheredArt> {
       rgba[i * 4 + 3] = 255;
     }
     final done = Completer<ui.Image>();
-    ui.decodeImageFromPixels(rgba, n, n, ui.PixelFormat.rgba8888, done.complete);
+    ui.decodeImageFromPixels(rgba, n, map.length ~/ n, ui.PixelFormat.rgba8888, done.complete);
     final image = await done.future;
     if (!mounted || _want != want) return image.dispose();
     setState(() {
@@ -230,7 +297,7 @@ class _DitheredArtState extends State<DitheredArt> {
   @override
   Widget build(BuildContext context) {
     final skin = SkinScope.of(context);
-    final size = artGrid(widget.size, DotScale.of(context)).size;
+    final size = _grid().size;
     final original = _original;
     final showOriginal = original != null && (_pressed || !widget.pixels);
     return Semantics(
@@ -242,16 +309,21 @@ class _DitheredArtState extends State<DitheredArt> {
         onTapUp: (_) => setState(() => _pressed = false),
         onTapCancel: () => setState(() => _pressed = false),
         onLongPressEnd: (_) => setState(() => _pressed = false),
-        child: SizedBox.square(
-          dimension: size,
+        child: SizedBox.fromSize(
+          size: size,
           child: RepaintBoundary(
             child: showOriginal
-                ? Image.memory(
-                    original,
-                    fit: BoxFit.cover,
-                    gaplessPlayback: true,
-                    cacheWidth: (size * DotScale.of(context) * 1.5).round(),
-                    errorBuilder: (_, _, _) => CustomPaint(painter: _ArtPainter(_image, skin.tones[1])),
+                ? ClipRect(
+                    child: Transform.scale(
+                      scale: _bars ? 4 / 3 : 1,
+                      child: Image.memory(
+                        original,
+                        fit: BoxFit.cover,
+                        gaplessPlayback: true,
+                        cacheWidth: (size.longestSide * DotScale.of(context) * 1.5).round(),
+                        errorBuilder: (_, _, _) => CustomPaint(painter: _ArtPainter(_image, skin.tones[1])),
+                      ),
+                    ),
                   )
                 : CustomPaint(painter: _ArtPainter(_image, skin.tones[1])),
           ),

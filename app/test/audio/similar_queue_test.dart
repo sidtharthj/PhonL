@@ -85,27 +85,30 @@ void main() {
     expect(player.state.value.current, t(2));
   });
 
+  void refuse([FailureKind kind = FailureKind.blocked]) => music.answer = (_) => Future.error(AppFailure(kind, 'No.'));
+
+  /// The song that plays has only so much left.
+  void left(int seconds) => player.position.value = player.duration.value - Duration(seconds: seconds);
+
   check('without a connection it is tried again by itself, and a refusal is given time', (time) {
-    music.answer = (_) => Future.error(const AppFailure(FailureKind.offline, 'No.'));
+    refuse(FailureKind.offline);
     similar.play(t(1));
     time.elapse(const Duration(seconds: 5));
     player.put(volume: 0.3);
     time.flushMicrotasks();
-    expect((music.asked.length, similar.asking.value), (1, false));
-    expect(similar.troubleOf(player.state.value), contains('in a moment'));
-    music.answer = (_) => Future.error(const AppFailure(FailureKind.rateLimited, 'Wait.'));
+    expect((music.asked.length, similar.asking.value, similar.trouble.value), (1, true, null), reason: 'it is still looking');
+    refuse(FailureKind.rateLimited);
     time.elapse(const Duration(seconds: 30));
     expect(music.asked, hasLength(2));
     similar.play(t(20));
     time.elapse(const Duration(seconds: 20));
-    expect(music.asked, hasLength(2), reason: 'whichever song it is');
-    expect(similar.troubleOf(player.state.value), contains('turning requests'), reason: 'the user is told why nothing follows');
+    expect((music.asked.length, similar.asking.value), (2, true), reason: 'whichever song it is');
     player.playAll([t(30)], label: 'My tape');
-    expect(similar.troubleOf(player.state.value), isNull, reason: 'a tape has nothing to do with it');
+    expect(similar.asking.value, isFalse, reason: 'a tape has nothing to do with it');
     similar.play(t(20));
     music.answer = (_) async => [t(21)];
-    time.elapse(const Duration(seconds: 15));
-    expect((ids(), similar.trouble.value), ('20 21', null));
+    time.elapse(const Duration(minutes: 1));
+    expect((ids(), similar.asking.value, similar.trouble.value), ('20 21', false, null));
   });
 
   check('after each refusal in a row it waits longer, and an answer starts that over', (time) {
@@ -138,7 +141,7 @@ void main() {
     time.flushMicrotasks();
     expect(player.state.value.ended, isTrue);
     music.answer = (_) async => [t(2), t(3), t(4)];
-    time.elapse(const Duration(seconds: 32));
+    time.elapse(const Duration(seconds: 62));
     expect((player.state.value.current, player.state.value.status), (t(2), PlayerStatus.playing));
 
     music.answer = (_) => Future.error(const AppFailure(FailureKind.blocked, 'No.'));
@@ -154,41 +157,107 @@ void main() {
   final numb = by(1, 'Numb', 'Linkin Park'), faint = by(2, 'Faint', 'Linkin Park - Topic'), crawling = by(3, 'Linkin Park - Crawling', 'riot wav');
   final piano = by(4, 'Evening piano', 'Quiet Hands'), bring = by(5, 'Bring Me To Life', 'EvanescenceVEVO');
 
-  check('two similar ones of the user\'s own, then new ones, and nothing that does not go with them', (time) {
-    own = [piano, faint, numb, crawling];
-    music.answer = (_) async => [by(10, 'New Divide', 'Linkin Park'), by(11, 'Faint (Official Video)', 'Linkin Park'), by(12, 'Duality', 'Slipknot')];
+  final papercut = by(6, 'Papercut', 'Linkin Park', 100);
+
+  check('as long as YouTube gives new ones, none of the user\'s own are among them', (time) {
+    own = [piano, faint, crawling];
+    music.answer = (_) async => [by(10, 'New Divide', 'Linkin Park'), by(12, 'Duality', 'Slipknot')];
     similar.play(numb);
     time.flushMicrotasks();
-    expect(ids(), '1 2 3 10 12', reason: 'not the piano, not the same song again, and not Faint twice');
+    expect(ids(), '1 10 12');
   });
 
-  check('never more than two of them in a row, and the closest first', (time) {
-    own = [bring, for (var i = 20; i < 25; i++) by(i, 'Song $i', 'Linkin Park', 100 + i * 30)];
-    music.answer = (_) async => [by(10, 'Going Under', 'Evanescence', 90), by(11, 'Duality', 'Slipknot'), by(12, 'Chop Suey', 'System')];
+  check('YouTube is asked once more shortly before the end, and only then do the user\'s own follow', (time) {
+    own = [piano, bring, faint, crawling, papercut];
+    refuse();
     similar.play(numb);
     time.flushMicrotasks();
-    expect(ids(), '1 20 21 10 22 23 11 24 5 12');
-  });
+    left(40);
+    time.flushMicrotasks();
+    expect((ids(), music.asked.length, similar.asking.value), ('1', 1, true));
+    left(14);
+    time.flushMicrotasks();
+    expect((ids(), music.asked.length), ('1 2 3', 2), reason: 'by the same artist, not the piano, and two at a time');
+    expect((similar.trouble.value, similar.asking.value), (null, true), reason: 'new ones are still looked for');
+    left(5);
+    time.flushMicrotasks();
+    expect(music.asked, hasLength(2), reason: 'one last call for each song');
 
-  check('while YouTube refuses, only those by the same artist go on, two at a time', (time) {
-    own = [piano, bring, faint, crawling, by(6, 'Papercut', 'Linkin Park')];
-    music.answer = (_) => Future.error(const AppFailure(FailureKind.blocked, 'No.'));
-    similar.play(numb);
+    // Not before the last of these is nearly over either.
+    player.position.value = Duration.zero;
+    player.jumpTo(2);
     time.flushMicrotasks();
     expect(ids(), '1 2 3');
-    player.jumpTo(1);
+    left(10);
     time.flushMicrotasks();
     expect(ids(), '1 2 3 6');
-    music.answer = (_) async => [by(12, 'Duality', 'Slipknot'), by(13, 'Down', 'Slipknot', 100), by(14, 'Up', 'Slipknot', 400)];
-    time.elapse(const Duration(seconds: 32));
-    expect(ids(), '1 2 3 6 12 13 14', reason: 'new ones first, as the last two were the user\'s own');
+  });
+
+  check('the last call before the end can bring new ones after all', (time) {
+    own = [faint, crawling];
+    refuse();
+    similar.play(numb);
+    time.flushMicrotasks();
+    music.answer = (_) async => [by(12, 'Duality', 'Slipknot')];
+    left(12);
+    time.flushMicrotasks();
+    expect((ids(), similar.asking.value), ('1 12', false));
+  });
+
+  check('with nothing of the user\'s own that fits, the reason is given and the search named', (time) {
+    own = [piano];
+    refuse();
+    similar.play(numb);
+    time.flushMicrotasks();
+    expect(similar.trouble.value, isNull, reason: 'there is time left');
+    left(10);
+    time.flushMicrotasks();
+    expect((ids(), similar.asking.value), ('1', false));
+    expect(similar.trouble.value, allOf(contains('turning requests'), contains('from the search')));
+    // The same song again gets every try again.
+    player.position.value = Duration.zero;
+    similar.play(numb);
+    expect((similar.trouble.value, similar.asking.value), (null, true));
+    left(10);
+    time.flushMicrotasks();
+    expect(similar.trouble.value, isNotNull);
+    // And a later one that works takes the message away.
+    music.answer = (_) async => [by(12, 'Duality', 'Slipknot')];
+    time.elapse(const Duration(minutes: 6));
+    expect((ids(), similar.trouble.value), ('1 12', null));
+  });
+
+  check('a song without an end in sight gets its last call when it is over', (time) {
+    own = [faint];
+    refuse();
+    similar.play(numb);
+    time.flushMicrotasks();
+    player.finish();
+    time.flushMicrotasks();
+    expect((player.state.value.current, player.state.value.status), (faint, PlayerStatus.playing));
+  });
+
+  check('of the user\'s own, those by artists YouTube played along with it before fit too', (time) {
+    own = [piano, bring];
+    music.answer = (_) async => [by(10, 'Going Under', 'Evanescence')];
+    similar.play(numb);
+    time.flushMicrotasks();
+    refuse();
+    player.jumpTo(1);
+    time.elapse(const Duration(minutes: 1));
+    left(10);
+    time.flushMicrotasks();
+    expect(ids(), '1 10 5');
   });
 
   check('without a connection only what is on this device follows', (time) {
     own = [faint, crawling];
     here = {crawling};
-    music.answer = (_) => Future.error(const AppFailure(FailureKind.offline, 'No.'));
+    refuse(FailureKind.offline);
     similar.play(numb);
+    left(10);
+    time.flushMicrotasks();
+    left(9);
     time.flushMicrotasks();
     expect(ids(), '1 3');
   });

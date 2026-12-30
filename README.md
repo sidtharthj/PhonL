@@ -36,8 +36,8 @@ everything else, or let it play on from the tray.
 
 - **Search** and the top songs appear as you type. Or paste a YouTube link, to one song or to a whole playlist
 - **Press a song and its menu opens**, so nothing ever interrupts what plays. *Play* comes first: press twice, and it plays
-- **Similar songs follow.** Play one song, and the queue fills with others like it: up to two you already have, then a new one, and so on for as long
-  as you listen
+- **Similar songs follow.** Play one song, and the queue fills with new ones like it, for as long as you listen. If YouTube gives none, songs you
+  already have that go with it take over
 - **Play next** or **add to queue**: what you add yourself goes before the rest. Keep a queue you like as a mixtape
 - **Like** it, put it **on a mixtape**, **download** it, or see who made it and open it on YouTube
 

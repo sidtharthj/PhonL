@@ -28,7 +28,7 @@ class QueueScreen extends StatelessWidget {
             rows: [WheelRow('Search for music', chevron: true, onSelect: app.openSearch)],
           );
         }
-        final trouble = app.similar.troubleOf(s);
+        final trouble = app.similar.trouble.value;
         return WheelList(
           initial: s.index + 1,
           header: s.sourceLabel == null

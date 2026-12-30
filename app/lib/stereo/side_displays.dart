@@ -202,8 +202,8 @@ class UpNextDisplay extends StatelessWidget {
                 ? 'The queue is empty. Songs you play line up here.'
                 : app.similar.asking.value
                 ? 'Looking for songs like this one.'
-                : app.similar.troubleOf(s) != null
-                ? app.similar.troubleOf(s)!
+                : app.similar.trouble.value != null
+                ? app.similar.trouble.value!
                 : switch (s.loop) {
                     LoopMode.one => 'This is the last song, and it repeats.',
                     _ when app.deck.playing != null => _afterSide(s),

@@ -786,8 +786,8 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('when YouTube turns the search for similar songs down, both players say so', (t) async {
-    final why = find.textContaining('YouTube is turning requests from your connection away');
+  testWidgets('when YouTube turns the search for similar songs down, both players look on, and say so at the end', (t) async {
+    final why = find.textContaining('You can still try a song from the search'), looking = find.textContaining('Looking for ');
     for (final stereo in [true, false]) {
       final r = Rig()..fill();
       r.music.failure = const AppFailure(FailureKind.blocked, 'No.', 403);
@@ -796,17 +796,24 @@ void main() {
       await settle(t);
       if (!stereo) unawaited(r.app.nav.push<void>('Queue', (_) => const QueueScreen()));
       await settle(t);
+      expect(looking, findsWidgets);
+      expect(why, findsNothing);
+      r.player.position.value = r.player.duration.value - const Duration(seconds: 10);
+      await settle(t);
       expect(why, findsWidgets, reason: stereo ? 'stereo' : 'pocket player');
       expect(find.textContaining('This is the last song'), findsNothing);
       await t.pumpWidget(const SizedBox());
     }
   });
 
-  testWidgets('meanwhile a song of the user\'s own by the same artist is up next', (t) async {
+  testWidgets('before that a song of the user\'s own by the same artist is up next', (t) async {
     final r = Rig()..fill();
     r.music.failure = const AppFailure(FailureKind.blocked, 'No.', 403);
     await showBig(t, r);
     r.app.playSong(songs.first);
+    await settle(t);
+    expect(r.player.state.value.queue, hasLength(1));
+    r.player.position.value = r.player.duration.value - const Duration(seconds: 10);
     await settle(t);
     expect([for (final s in r.player.state.value.queue) s.title], ['Last bus home', 'Sunday engine']);
     expect(find.descendant(of: find.byType(UpNextDisplay), matching: find.text('Sunday engine')), findsOneWidget);

@@ -55,7 +55,7 @@ the notification's is `ic_notification.xml`. No artwork of anybody else.
 
 - Status strip: screen title left; playing glyph and time right. Rows are full width, 44px or taller; selected row inverts
   (ink background, bg text), and sub-menus show a chevron.
-- Now playing: dot-art cover, title (marquee if long), artist, progress as a stepped bar with elapsed / remaining.
+- Now playing: dot-art cover without black bars, a wide one for a video, the place in the queue beside it, title (marquee if long), artist, progress as a stepped bar with elapsed / remaining.
 - Mixtape: a drawn cassette with its name on a label in one of twelve colors, the two reels sized by how much of the side has played.
 - A playing tape is seen in the deck: a dark well behind glass, a lamp that is lit while it runs. It goes in from above in steps,
   is lifted out and turned for the other side, and its reels run backwards while it rewinds. Each move takes 1.5 to 2.5 s.
