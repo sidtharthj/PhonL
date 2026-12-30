@@ -293,7 +293,8 @@ What was begun as 2.8.1 is in here too; there was no release of that name.
 
 - 2.9.2, 30 Dec 2026: 1005 automated tests pass. The real app on Windows (`tool/similar_check.dart`): YouTube turned the first request for similar
   songs away, the player went on looking and had 49 new ones after 30 seconds, none of them from the liked songs. On the Android emulator the
-  update from 2.9.0 keeps what was there, and the vibrator gets 40% from the wheel and 60% from a press.
+  update from 2.9.0 keeps what was there, and the vibrator gets 40% from the wheel and 60% from a press. On GitHub's Mac the released
+  disk image is found and opened by an older version, and uninstalling leaves nothing behind. A YouTube song has not been heard on a Mac yet.
 - 2.9.0, 30 Dec 2026: 955 automated tests pass here and on GitHub. Four songs that used to come in as concert versions are found as the studio
   recording on the real YouTube (`tool/match_check.dart`, `SET=concerts`).
 - 2.9.0 on the Android emulator, the released APK: it takes the place of 2.8.0; the vibrator gets a click for the wheel and a stronger one for a
