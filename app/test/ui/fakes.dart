@@ -60,7 +60,10 @@ class FakeMusic implements MusicSource {
   @override
   Future<Track> video(String id) async => song(1, 'Video $id', 'Somebody', 0);
   @override
-  Future<List<Track>> related(Track seed) async => songs.where((t) => t != seed).toList();
+  Future<List<Track>> related(Track seed) async {
+    if (failure case final f?) throw f;
+    return songs.where((t) => t != seed).toList();
+  }
   @override
   void close() {}
 }

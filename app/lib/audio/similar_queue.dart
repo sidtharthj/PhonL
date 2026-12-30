@@ -27,6 +27,10 @@ class SimilarQueue {
   /// Whether YouTube is being asked for more right now.
   final ValueNotifier<bool> asking = ValueNotifier(false);
 
+  /// Why no more songs came, in words for the user, until they are asked for again. Without it a queue that YouTube gave
+  /// nothing for would look as if it was meant to be this short.
+  final ValueNotifier<String?> trouble = ValueNotifier(null);
+
   /// The queue that is asked for.
   String? _for;
 
@@ -35,6 +39,9 @@ class SimilarQueue {
   String? _failed;
   Timer? _retry;
   bool _disposed = false;
+
+  /// [trouble], when it is about what plays in [s].
+  String? troubleOf(PlayerSnapshot s) => isLabel(s.sourceLabel) && s.loop == LoopMode.off ? trouble.value : null;
 
   Future<void> play(Track t) => _player.playAll([t], label: t.isYouTube ? '$_name${t.title}' : null);
 
@@ -52,6 +59,7 @@ class SimilarQueue {
 
   Future<void> _ask(String label, Track seed) async {
     _for = label;
+    trouble.value = null;
     asking.value = true;
     try {
       final found = await _music.related(seed);
@@ -73,6 +81,10 @@ class SimilarQueue {
       final refused = e is AppFailure &&
           const {FailureKind.rateLimited, FailureKind.blocked, FailureKind.needsVerification}.contains(e.kind);
       refused ? _wait(null, const Duration(minutes: 5)) : _wait(label, const Duration(seconds: 30));
+      // A refusal is not argued with: YouTube is left alone for that time, whichever song plays.
+      trouble.value = refused
+          ? 'YouTube is turning requests from your connection away for now. Similar songs are looked for again in a few minutes.'
+          : 'Similar songs could not be fetched. They are looked for again in a moment.';
     } finally {
       if (!_disposed && _for == label) {
         _for = null;
@@ -94,6 +106,7 @@ class SimilarQueue {
     _retry?.cancel();
     _player.state.removeListener(_onPlayer);
     asking.dispose();
+    trouble.dispose();
   }
 }
 

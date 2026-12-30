@@ -20,6 +20,7 @@ import 'package:phonl/device/dithered_art.dart';
 import 'package:phonl/device/cassette.dart';
 import 'package:phonl/device/wheel_list.dart';
 import 'package:phonl/screens/home.dart';
+import 'package:phonl/screens/queue.dart';
 import 'package:phonl/screens/tracks.dart';
 import 'package:phonl/stereo/front_key.dart';
 import 'package:phonl/stereo/knob.dart';
@@ -783,5 +784,21 @@ void main() {
       await t.pumpWidget(const SizedBox());
     }
     handle.dispose();
+  });
+
+  testWidgets('when YouTube turns the search for similar songs down, both players say so', (t) async {
+    final why = find.textContaining('YouTube is turning requests from your connection away');
+    for (final stereo in [true, false]) {
+      final r = Rig()..fill();
+      r.music.failure = const AppFailure(FailureKind.blocked, 'No.', 403);
+      stereo ? await showBig(t, r) : await show(t, r);
+      r.app.playSong(songs.first);
+      await settle(t);
+      if (!stereo) unawaited(r.app.nav.push<void>('Queue', (_) => const QueueScreen()));
+      await settle(t);
+      expect(why, findsWidgets, reason: stereo ? 'stereo' : 'pocket player');
+      expect(find.textContaining('This is the last song'), findsNothing);
+      await t.pumpWidget(const SizedBox());
+    }
   });
 }

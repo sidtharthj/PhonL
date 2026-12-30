@@ -18,7 +18,7 @@ class QueueScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppScope.of(context), skin = SkinScope.of(context);
     return ListenableBuilder(
-      listenable: Listenable.merge([app.player.state, app.similar.asking, app.downloads?.kept]),
+      listenable: Listenable.merge([app.player.state, app.similar.asking, app.similar.trouble, app.downloads?.kept]),
       builder: (_, _) {
         final s = app.player.state.value;
         if (s.queue.isEmpty) {
@@ -28,13 +28,15 @@ class QueueScreen extends StatelessWidget {
             rows: [WheelRow('Search for music', chevron: true, onSelect: app.openSearch)],
           );
         }
+        final trouble = app.similar.troubleOf(s);
         return WheelList(
           initial: s.index + 1,
           header: s.sourceLabel == null
               ? null
               : Padding(
                   padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
-                  child: Text(SimilarQueue.isLabel(s.sourceLabel) ? s.sourceLabel! : 'From ${s.sourceLabel}', style: readingText(skin.soft), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  child: Text(trouble ?? (SimilarQueue.isLabel(s.sourceLabel) ? s.sourceLabel! : 'From ${s.sourceLabel}'),
+                      style: readingText(skin.soft), maxLines: trouble == null ? 1 : 4, overflow: TextOverflow.ellipsis),
                 ),
           rows: [
             WheelRow('Save as a mixtape', glyph: Glyph.plus, chevron: true, onSelect: () => saveAsMixtape(app, s.queue, s.sourceLabel)),

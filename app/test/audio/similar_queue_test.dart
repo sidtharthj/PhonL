@@ -89,15 +89,20 @@ void main() {
     player.put(volume: 0.3);
     time.flushMicrotasks();
     expect((music.asked.length, similar.asking.value), (1, false));
+    expect(similar.troubleOf(player.state.value), contains('in a moment'));
     music.answer = (_) => Future.error(const AppFailure(FailureKind.rateLimited, 'Wait.'));
     time.elapse(const Duration(seconds: 30));
     expect(music.asked, hasLength(2));
     similar.play(t(20));
     time.elapse(const Duration(minutes: 4));
     expect(music.asked, hasLength(2), reason: 'whichever song it is');
+    expect(similar.troubleOf(player.state.value), contains('turning requests'), reason: 'the user is told why nothing follows');
+    player.playAll([t(30)], label: 'My tape');
+    expect(similar.troubleOf(player.state.value), isNull, reason: 'a tape has nothing to do with it');
+    similar.play(t(20));
     music.answer = (_) async => [t(21)];
     time.elapse(const Duration(minutes: 2));
-    expect(ids(), '20 21');
+    expect((ids(), similar.trouble.value), ('20 21', null));
   });
 
   check('files play alone, and on repeat the queue goes round', (time) {

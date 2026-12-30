@@ -26,6 +26,9 @@ There was no 2.9.1.
   take them along.
   - `MainActivity.buzz`: a phone that has a click of its own plays that one weaker (`PRIMITIVE_CLICK`, from Android 11). Others get a plain buzz
     of that strength, and those that know only on and off get a shorter one.
+- **When no similar songs come, the queue says why** (`SimilarQueue.trouble`), on the stereo and on the Queue page. Google turns some requests away
+  as automated, with a 403 and a page that says so; seen on 30 Dec 2026, for a few of many. PhonL then leaves YouTube alone for 5 minutes and
+  asks again by itself, as before, but it used to look as if the song was simply the last one.
 - **A new logo:** the click wheel in Tuxedo's colors on a black square with round corners. `make_icon.py` now writes every size straight to where
   Windows, the Mac and Android look for it, also for the tray (`assets/tray.png`) and the menu bar (`assets/tray_mac.png`).
 
